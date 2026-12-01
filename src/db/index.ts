@@ -8,6 +8,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import * as schema from "./schema";
+import { normalizePgUrl } from "./url";
 
 export type Db = NodePgDatabase<typeof schema>;
 
@@ -17,7 +18,7 @@ async function createPostgresDb(url: string): Promise<Db> {
   const { Pool } = await import("pg");
   const { drizzle } = await import("drizzle-orm/node-postgres");
   // Fonctions serverless : petit pool par instance ; Neon mutualise derrière.
-  const pool = new Pool({ connectionString: url, max: 3, idleTimeoutMillis: 10_000 });
+  const pool = new Pool({ connectionString: normalizePgUrl(url), max: 3, idleTimeoutMillis: 10_000 });
   return drizzle({ client: pool, schema });
 }
 

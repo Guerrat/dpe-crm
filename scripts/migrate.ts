@@ -7,6 +7,7 @@ import { loadEnvConfig } from "@next/env";
 import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { normalizePgUrl } from "../src/db/url";
 
 loadEnvConfig(process.cwd());
 
@@ -17,7 +18,7 @@ async function main() {
     return;
   }
   // Les migrations passent par la connexion directe si elle existe (pas de PgBouncer).
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL_UNPOOLED || url, max: 1 });
+  const pool = new Pool({ connectionString: normalizePgUrl(process.env.DATABASE_URL_UNPOOLED || url), max: 1 });
   try {
     await migrate(drizzle({ client: pool }), { migrationsFolder: "drizzle" });
     console.log("Migrations appliquées.");
