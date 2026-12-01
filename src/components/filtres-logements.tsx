@@ -25,6 +25,7 @@ export function FiltresLogements({
   return (
     <form action={basePath} className="card mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6" method="get">
       {f.relance && <input type="hidden" name="relance" value="1" />}
+      {f.nouveau && <input type="hidden" name="nouveau" value="1" />}
       <label className="label col-span-2">
         Recherche
         <input name="q" defaultValue={f.q} placeholder="Adresse, commune, n° DPE, complément…" className="input" />
@@ -96,7 +97,7 @@ export function FiltresLogements({
         Inclure les oppositions
       </label>
       <div className="col-span-2 flex flex-wrap items-end justify-end gap-2 md:col-span-3 lg:col-span-3">
-        <Link href={f.relance ? `${basePath}?relance=1` : basePath} className="btn">Réinitialiser</Link>
+        <Link href={f.relance ? `${basePath}?relance=1` : f.nouveau ? `${basePath}?nouveau=1` : basePath} className="btn">Réinitialiser</Link>
         {actions}
         <button type="submit" className="btn-primary">Filtrer</button>
       </div>
@@ -110,14 +111,14 @@ export function VueSwitch({ current, sp }: { current: "liste" | "carte"; sp: Sea
   const item = (href: string, label: string, active: boolean) => (
     <Link
       href={`${href}${qs}`}
-      className={`px-3 py-1.5 text-sm font-medium ${active ? "bg-sky-700 text-white" : "bg-white text-slate-700 hover:bg-slate-50"}`}
+      className={`rounded-full px-4 py-1.5 text-sm font-bold transition ${active ? "bg-sky-600 text-white" : "text-slate-600 hover:bg-white"}`}
       aria-current={active ? "page" : undefined}
     >
       {label}
     </Link>
   );
   return (
-    <div className="inline-flex overflow-hidden rounded-md border border-slate-300 shadow-sm">
+    <div className="inline-flex gap-1 rounded-full bg-slate-100 p-1">
       {item("/logements", "Liste", current === "liste")}
       {item("/carte", "Carte", current === "carte")}
     </div>

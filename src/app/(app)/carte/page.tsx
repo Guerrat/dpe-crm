@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { and, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { logements, users, zones } from "@/db/schema";
 import { requireUser } from "@/lib/dal";
 import { STATUT_LABEL } from "@/lib/labels";
-import { parseFilters, whereFor } from "@/lib/logements-query";
+import { estNouveau, parseFilters, whereFor } from "@/lib/logements-query";
 import { FiltresLogements, VueSwitch } from "@/components/filtres-logements";
 import { PageTitle } from "@/components/ui";
 import { CarteDpe, type PointDpe } from "./carte-dpe";
@@ -14,8 +14,6 @@ export const metadata: Metadata = { title: "Carte" };
 /** Au-delà, la carte reste fluide mais le navigateur charge trop de données d'un coup. */
 const MAX_POINTS = 5000;
 
-/** Créé ou mis à jour aujourd'hui (heure de Paris) : `updated_at` vaut la date d'import, puis celle de la dernière mise à jour ADEME. */
-const estNouveau = sql<boolean>`(${logements.updatedAt} at time zone 'Europe/Paris')::date = (now() at time zone 'Europe/Paris')::date`;
 
 export default async function CartePage({ searchParams }: PageProps<"/carte">) {
   const user = await requireUser();

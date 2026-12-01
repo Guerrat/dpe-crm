@@ -1,38 +1,79 @@
 @import "tailwindcss";
 
+/*
+ * Direction « Foyer » : pêche, abricot et terracotta, formes très arrondies.
+ * Les palettes slate (neutres) et sky (accent) sont redéfinies : tout le code qui
+ * les utilise passe ainsi aux tons chauds sans changer chaque classe.
+ */
+@theme {
+  --color-slate-50: #fff6ee;
+  --color-slate-100: #fbeadf;
+  --color-slate-200: #f6dccb;
+  --color-slate-300: #e9c7b3;
+  --color-slate-400: #b89a89;
+  --color-slate-500: #7a6255;
+  --color-slate-600: #6a5447;
+  --color-slate-700: #5a4336;
+  --color-slate-800: #47332a;
+  --color-slate-900: #3b2a20;
+
+  --color-sky-50: #fff1ea;
+  --color-sky-100: #fce3d6;
+  --color-sky-200: #f8cdb8;
+  --color-sky-300: #f0ae8f;
+  --color-sky-400: #e08863;
+  --color-sky-500: #d06a45;
+  --color-sky-600: #c2583a;
+  --color-sky-700: #a9472b;
+  --color-sky-800: #8a3820;
+  --color-sky-900: #6e2c19;
+
+  --color-peche: #fde2d2;
+  --color-abricot: #ffe9c7;
+}
+
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-dm-sans), system-ui, sans-serif;
+  --font-display: var(--font-fredoka), var(--font-dm-sans), system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 body {
   @apply bg-slate-50 text-slate-900 antialiased;
 }
 
+h1, h2 {
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+
 @layer components {
   .card {
-    @apply rounded-lg border border-slate-200 bg-white p-4 shadow-sm;
+    @apply rounded-[28px] border border-slate-200/70 bg-white p-5 shadow-[0_8px_24px_rgba(120,70,40,0.07)];
   }
   .input {
-    @apply w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100;
+    @apply w-full rounded-full border-2 border-slate-200 bg-white px-4 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:ring-4 focus:ring-sky-100;
+  }
+  textarea.input {
+    @apply rounded-3xl;
   }
   .label {
-    @apply flex flex-col gap-1 text-xs font-medium text-slate-600;
+    @apply flex flex-col gap-1.5 text-xs font-bold text-slate-600;
   }
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50;
+    @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border-2 border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-50;
   }
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-md bg-sky-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-800 disabled:opacity-50;
+    @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-sky-600 px-5 py-2 text-sm font-bold text-white shadow-[0_6px_16px_rgba(194,88,58,0.28)] transition hover:bg-sky-700 disabled:opacity-50;
   }
   .btn-danger {
-    @apply inline-flex items-center justify-center rounded-md px-2 py-1 text-sm font-medium text-red-700 hover:bg-red-50;
+    @apply inline-flex items-center justify-center rounded-full px-3 py-1.5 text-sm font-bold text-red-700 transition hover:bg-red-50;
   }
   .th {
-    @apply px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500;
+    @apply px-3 py-2 text-left text-xs font-bold uppercase tracking-wide text-slate-500;
   }
   .td {
-    @apply px-3 py-2 align-top text-sm;
+    @apply px-3 py-2.5 align-top text-sm;
   }
 }
 
@@ -60,7 +101,7 @@ body {
 .dpe-pin span {
   transform: rotate(45deg);
   color: var(--fg);
-  font: 700 12px/1 var(--font-geist-sans), system-ui, sans-serif;
+  font: 700 12px/1 var(--font-dm-sans), system-ui, sans-serif;
 }
 
 /* Badge NEW en haut à droite du pin ou du regroupement */
@@ -73,7 +114,7 @@ body {
   background: #dc2626;
   color: #fff;
   border: 1.5px solid #fff;
-  font: 800 8.5px/1 var(--font-geist-sans), system-ui, sans-serif;
+  font: 800 8.5px/1 var(--font-dm-sans), system-ui, sans-serif;
   letter-spacing: 0.02em;
   box-shadow: 0 1px 3px rgb(15 23 42 / 0.4);
   pointer-events: none;
@@ -86,11 +127,11 @@ body {
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
-  background: #0369a1;
+  background: #c2583a;
   color: #fff;
   border: 3px solid rgb(255 255 255 / 0.85);
-  box-shadow: 0 0 0 4px rgb(3 105 161 / 0.25);
-  font: 700 13px/1 var(--font-geist-sans), system-ui, sans-serif;
+  box-shadow: 0 0 0 5px rgb(194 88 58 / 0.22);
+  font: 700 13px/1 var(--font-dm-sans), system-ui, sans-serif;
 }
 .dpe-cluster .dpe-new {
   top: -6px;
@@ -100,7 +141,7 @@ body {
 /* Bulle d'information */
 .dpe-popup {
   position: relative;
-  font: 13px/1.35 var(--font-geist-sans), system-ui, sans-serif;
+  font: 13px/1.35 var(--font-dm-sans), system-ui, sans-serif;
   color: #0f172a;
   min-width: 200px;
 }
@@ -143,5 +184,5 @@ body {
   display: inline-block;
   margin-top: 8px;
   font-weight: 600;
-  color: #075985 !important;
+  color: #a9472b !important;
 }

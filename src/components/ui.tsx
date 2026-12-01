@@ -4,19 +4,19 @@ import { STATUT_LABEL } from "@/lib/labels";
 const ETIQUETTE_COULEUR: Record<string, string> = {
   A: "bg-[#009c6d] text-white",
   B: "bg-[#52b153] text-white",
-  C: "bg-[#78bd76] text-slate-900",
-  D: "bg-[#f4e70f] text-slate-900",
-  E: "bg-[#f0b40f] text-slate-900",
+  C: "bg-[#78bd76] text-[#1d2a20]",
+  D: "bg-[#f4e70f] text-[#2f2a05]",
+  E: "bg-[#f0b40f] text-[#2f2405]",
   F: "bg-[#eb8235] text-white",
   G: "bg-[#d7221f] text-white",
 };
 
-export function Etiquette({ value, size = "sm" }: { value: string | null; size?: "sm" | "lg" }) {
+export function Etiquette({ value, size = "sm" }: { value: string | null; size?: "sm" | "md" | "lg" }) {
   if (!value) return <span className="text-slate-400">–</span>;
-  const dim = size === "lg" ? "h-10 w-10 text-xl" : "h-6 w-6 text-xs";
+  const dim = { sm: "h-6 w-6 text-xs", md: "h-11 w-11 text-lg", lg: "h-14 w-14 text-2xl" }[size];
   return (
     <span
-      className={`inline-flex ${dim} items-center justify-center rounded font-bold ${ETIQUETTE_COULEUR[value] ?? "bg-slate-200"}`}
+      className={`inline-flex ${dim} flex-none items-center justify-center rounded-full font-display font-semibold ${ETIQUETTE_COULEUR[value] ?? "bg-slate-200"}`}
       title={`Étiquette ${value}`}
     >
       {value}
@@ -24,31 +24,41 @@ export function Etiquette({ value, size = "sm" }: { value: string | null; size?:
   );
 }
 
+/** Statuts en tons doux (palette Foyer), texte foncé pour rester lisible. */
 const STATUT_COULEUR: Record<string, string> = {
-  nouveau: "bg-sky-50 text-sky-800 ring-sky-200",
-  a_contacter: "bg-amber-50 text-amber-800 ring-amber-200",
-  contacte: "bg-violet-50 text-violet-800 ring-violet-200",
-  rdv: "bg-indigo-50 text-indigo-800 ring-indigo-200",
-  interesse: "bg-emerald-50 text-emerald-800 ring-emerald-200",
-  pas_interesse: "bg-slate-100 text-slate-600 ring-slate-200",
-  opposition: "bg-red-50 text-red-700 ring-red-200",
+  nouveau: "bg-[#fce3d6] text-[#8a3820]",
+  a_contacter: "bg-[#ffeac2] text-[#7a4a00]",
+  contacte: "bg-[#f0e6f4] text-[#5e3b72]",
+  rdv: "bg-[#e1efe6] text-[#24573a]",
+  interesse: "bg-[#dcf0e1] text-[#1f6337]",
+  pas_interesse: "bg-[#f1ebe6] text-[#6a5a4f]",
+  opposition: "bg-[#fde4e2] text-[#9b2c24]",
 };
 
 export function StatutBadge({ statut }: { statut: string }) {
   return (
     <span
-      className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${STATUT_COULEUR[statut] ?? ""}`}
+      className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${STATUT_COULEUR[statut] ?? "bg-slate-100 text-slate-700"}`}
     >
       {STATUT_LABEL[statut] ?? statut}
     </span>
   );
 }
 
+/** Pastille « NEW » : créé ou mis à jour aujourd'hui. */
+export function NewBadge() {
+  return (
+    <span className="inline-flex flex-none rounded-full bg-sky-600 px-2 py-0.5 text-[10px] font-bold tracking-wider text-white">
+      NEW
+    </span>
+  );
+}
+
 export function PageTitle({ children, sub }: { children: React.ReactNode; sub?: React.ReactNode }) {
   return (
-    <div className="mb-4">
-      <h1 className="text-xl font-semibold tracking-tight">{children}</h1>
-      {sub && <p className="mt-0.5 text-sm text-slate-500">{sub}</p>}
+    <div className="mb-5">
+      <h1 className="font-display text-3xl font-semibold tracking-tight">{children}</h1>
+      {sub && <p className="mt-1 text-[15px] text-slate-600">{sub}</p>}
     </div>
   );
 }

@@ -7,6 +7,9 @@ import { ETIQUETTES, TYPES_BATIMENT } from "./settings";
 
 export type SearchParams = Record<string, string | string[] | undefined>;
 
+/** Créé ou mis à jour aujourd'hui (heure de Paris) : `updated_at` vaut la date d'import, puis celle de la dernière mise à jour ADEME. */
+export const estNouveau = sql<boolean>`(${logements.updatedAt} at time zone 'Europe/Paris')::date = (now() at time zone 'Europe/Paris')::date`;
+
 export interface Filters {
   q: string;
   zone: string;
@@ -18,6 +21,8 @@ export interface Filters {
   depuis: string;
   relance: boolean;
   opposition: boolean;
+  /** Seulement les DPE créés ou mis à jour aujourd'hui. */
+  nouveau: boolean;
 }
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
@@ -35,6 +40,7 @@ export function parseFilters(sp: SearchParams): Filters {
     depuis: /^\d{4}-\d{2}-\d{2}$/.test(first(sp.depuis)) ? first(sp.depuis) : "",
     relance: first(sp.relance) === "1",
     opposition: first(sp.opposition) === "1",
+    nouveau: first(sp.nouveau) === "1",
   };
 }
 
@@ -69,6 +75,7 @@ export function whereFor(f: Filters, userId: number): SQL | undefined {
   else if (f.assigne === "personne") c.push(isNull(logements.assigneA));
   else if (/^\d+$/.test(f.assigne)) c.push(eq(logements.assigneA, Number(f.assigne)));
   if (f.depuis) c.push(sql`${logements.dateReception} >= ${f.depuis}`);
+  if (f.nouveau) c.push(estNouveau);
   if (f.relance) c.push(and(isNotNull(logements.prochaineAction), lte(logements.prochaineAction, todayIso())));
   return and(...c);
 }
@@ -96,6 +103,7 @@ export function listSelect(db: Db) {
       lon: logements.lon,
       localisation: logements.localisation,
       assigneNom: users.nom,
+      nouveau: estNouveau,
       distanceKm: sql<number | null>`(select min(x.distance_km) from logement_zones x where x.numero_dpe = ${logements.numeroDpe})`,
       zonesNoms: sql<string | null>`(select string_agg(z.nom, ', ' order by z.nom) from logement_zones x join zones z on z.id = x.zone_id where x.numero_dpe = ${logements.numeroDpe})`,
     })

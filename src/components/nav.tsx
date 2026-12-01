@@ -20,8 +20,8 @@ export function Nav({ isAdmin }: { isAdmin: boolean }) {
         <Link
           key={i.href}
           href={i.href}
-          className={`rounded-md px-3 py-1.5 text-sm font-medium ${
-            i.active ? "bg-sky-100 text-sky-800" : "text-slate-600 hover:bg-slate-100"
+          className={`rounded-full px-4 py-2 text-sm transition ${
+            i.active ? "bg-sky-100 font-bold text-sky-800" : "font-medium text-slate-600 hover:bg-slate-100"
           }`}
         >
           {i.label}
