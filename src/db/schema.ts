@@ -1,0 +1,163 @@
+import {
+  boolean,
+  date,
+  doublePrecision,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  serial,
+  text,
+  timestamp,
+} from "drizzle-orm/pg-core";
+
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  nom: text("nom").notNull(),
+  passwordHash: text("password_hash").notNull(),
+  role: text("role", { enum: ["admin", "membre"] }).notNull().default("membre"),
+  actif: boolean("actif").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Une zone = une ville + un rayon. Les DPE trouvés y sont rattachés. */
+export const zones = pgTable("zones", {
+  id: serial("id").primaryKey(),
+  nom: text("nom").notNull(),
+  codeInsee: text("code_insee").notNull(),
+  departement: text("departement"),
+  lon: doublePrecision("lon").notNull(),
+  lat: doublePrecision("lat").notNull(),
+  rayonKm: doublePrecision("rayon_km").notNull(),
+  codesPostaux: jsonb("codes_postaux").$type<string[]>().notNull().default([]),
+  actif: boolean("actif").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Paramètres de synchro (une seule ligne, clé "config"). */
+export const settings = pgTable("settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+});
+
+/** Dernière version vue (dataUpdatedAt) de chaque jeu ADEME. */
+export const jeuxState = pgTable("jeux_state", {
+  jeu: text("jeu").primaryKey(),
+  dataUpdatedAt: text("data_updated_at"),
+});
+
+/** Repère par jeu et par zone : plus grande date_reception_dpe vue. */
+export const reperes = pgTable(
+  "reperes",
+  {
+    jeu: text("jeu").notNull(),
+    zoneId: integer("zone_id")
+      .notNull()
+      .references(() => zones.id, { onDelete: "cascade" }),
+    repere: date("repere", { mode: "string" }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.jeu, t.zoneId] })],
+);
+
+/** Verrou applicatif : évite deux synchros simultanées (cron + bouton). */
+export const verrous = pgTable("verrous", {
+  nom: text("nom").primaryKey(),
+  jusquA: timestamp("jusqu_a", { withTimezone: true }).notNull(),
+});
+
+export const syncRuns = pgTable("sync_runs", {
+  id: serial("id").primaryKey(),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  origine: text("origine").notNull().default("manuel"), // cron, manuel, cli
+  statut: text("statut").notNull().default("en_cours"), // en_cours, ok, partiel, erreur, rien
+  nouveaux: integer("nouveaux").notNull().default(0),
+  modifies: integer("modifies").notNull().default(0),
+  message: text("message"),
+});
+
+export const logements = pgTable(
+  "logements",
+  {
+    numeroDpe: text("numero_dpe").primaryKey(),
+    jeu: text("jeu").notNull(), // existant | neuf
+    dateEtablissement: date("date_etablissement", { mode: "string" }),
+    dateReception: date("date_reception", { mode: "string" }),
+    dateModification: date("date_modification", { mode: "string" }),
+    dateFinValidite: date("date_fin_validite", { mode: "string" }),
+    remplace: text("remplace"),
+    remplacePar: text("remplace_par"),
+    type: text("type"),
+    typologie: text("typologie"),
+    surfaceM2: doublePrecision("surface_m2"),
+    anneeConstruction: integer("annee_construction"),
+    periodeConstruction: text("periode_construction"),
+    etiquetteDpe: text("etiquette_dpe"),
+    etiquetteGes: text("etiquette_ges"),
+    consoKwhepM2An: doublePrecision("conso_kwhep_m2_an"),
+    gesKgco2M2An: doublePrecision("ges_kgco2_m2_an"),
+    adresse: text("adresse"),
+    numeroVoie: text("numero_voie"),
+    rue: text("rue"),
+    codePostal: text("code_postal"),
+    commune: text("commune"),
+    codeInsee: text("code_insee"),
+    complement: text("complement"),
+    etage: integer("etage"),
+    residence: text("residence"),
+    idBan: text("id_ban"),
+    scoreBan: doublePrecision("score_ban"),
+    idRnb: text("id_rnb"),
+    immatriculationCopro: text("immatriculation_copro"),
+    lat: doublePrecision("lat"),
+    lon: doublePrecision("lon"),
+    localisation: text("localisation"), // rayon | code_postal
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    // Suivi CRM
+    statut: text("statut").notNull().default("nouveau"),
+    assigneA: integer("assigne_a").references(() => users.id, { onDelete: "set null" }),
+    prochaineAction: date("prochaine_action", { mode: "string" }),
+  },
+  (t) => [
+    index("idx_logements_reception").on(t.dateReception),
+    index("idx_logements_statut").on(t.statut),
+    index("idx_logements_relance").on(t.prochaineAction),
+  ],
+);
+
+export const logementZones = pgTable(
+  "logement_zones",
+  {
+    numeroDpe: text("numero_dpe")
+      .notNull()
+      .references(() => logements.numeroDpe, { onDelete: "cascade" }),
+    zoneId: integer("zone_id")
+      .notNull()
+      .references(() => zones.id, { onDelete: "cascade" }),
+    distanceKm: doublePrecision("distance_km"),
+  },
+  (t) => [primaryKey({ columns: [t.numeroDpe, t.zoneId] }), index("idx_logement_zones_zone").on(t.zoneId)],
+);
+
+export const activites = pgTable(
+  "activites",
+  {
+    id: serial("id").primaryKey(),
+    numeroDpe: text("numero_dpe")
+      .notNull()
+      .references(() => logements.numeroDpe, { onDelete: "cascade" }),
+    userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+    type: text("type").notNull(), // note, appel, courrier, visite, email, statut, assignation
+    contenu: text("contenu").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("idx_activites_dpe").on(t.numeroDpe)],
+);
+
+export type User = typeof users.$inferSelect;
+export type Zone = typeof zones.$inferSelect;
+export type Logement = typeof logements.$inferSelect;
+export type NewLogement = typeof logements.$inferInsert;

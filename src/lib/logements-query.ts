@@ -1,0 +1,103 @@
+import "server-only";
+import { and, desc, eq, ilike, inArray, isNotNull, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
+import type { Db } from "@/db";
+import { logements, users } from "@/db/schema";
+import { isStatut, todayIso } from "./labels";
+import { ETIQUETTES, TYPES_BATIMENT } from "./settings";
+
+export type SearchParams = Record<string, string | string[] | undefined>;
+
+export interface Filters {
+  q: string;
+  zone: string;
+  jeu: string;
+  type: string;
+  etiquettes: string[];
+  statut: string;
+  assigne: string; // "", "moi", "personne", ou un id
+  depuis: string;
+  relance: boolean;
+  opposition: boolean;
+}
+
+const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+const all = (v: string | string[] | undefined) => (Array.isArray(v) ? v : v ? [v] : []);
+
+export function parseFilters(sp: SearchParams): Filters {
+  return {
+    q: first(sp.q).trim(),
+    zone: first(sp.zone),
+    jeu: first(sp.jeu),
+    type: first(sp.type),
+    etiquettes: all(sp.etiquette).filter((e) => ETIQUETTES.includes(e)),
+    statut: first(sp.statut),
+    assigne: first(sp.assigne),
+    depuis: /^\d{4}-\d{2}-\d{2}$/.test(first(sp.depuis)) ? first(sp.depuis) : "",
+    relance: first(sp.relance) === "1",
+    opposition: first(sp.opposition) === "1",
+  };
+}
+
+export function whereFor(f: Filters, userId: number): SQL | undefined {
+  const c: (SQL | undefined)[] = [];
+  if (f.q) {
+    const like = `%${f.q}%`;
+    c.push(
+      or(
+        ilike(logements.adresse, like),
+        ilike(logements.commune, like),
+        ilike(logements.numeroDpe, like),
+        ilike(logements.complement, like),
+        ilike(logements.residence, like),
+      ),
+    );
+  }
+  if (/^\d+$/.test(f.zone)) {
+    c.push(
+      sql`exists (select 1 from logement_zones x where x.numero_dpe = ${logements.numeroDpe} and x.zone_id = ${Number(f.zone)})`,
+    );
+  }
+  if (f.jeu === "existant" || f.jeu === "neuf") c.push(eq(logements.jeu, f.jeu));
+  if (TYPES_BATIMENT.includes(f.type)) c.push(eq(logements.type, f.type));
+  if (f.etiquettes.length) c.push(inArray(logements.etiquetteDpe, f.etiquettes));
+  if (isStatut(f.statut)) c.push(eq(logements.statut, f.statut));
+  else if (!f.opposition) c.push(ne(logements.statut, "opposition"));
+  if (f.assigne === "moi") c.push(eq(logements.assigneA, userId));
+  else if (f.assigne === "personne") c.push(isNull(logements.assigneA));
+  else if (/^\d+$/.test(f.assigne)) c.push(eq(logements.assigneA, Number(f.assigne)));
+  if (f.depuis) c.push(sql`${logements.dateReception} >= ${f.depuis}`);
+  if (f.relance) c.push(and(isNotNull(logements.prochaineAction), lte(logements.prochaineAction, todayIso())));
+  return and(...c);
+}
+
+export function listSelect(db: Db) {
+  return db
+    .select({
+      numeroDpe: logements.numeroDpe,
+      jeu: logements.jeu,
+      dateReception: logements.dateReception,
+      type: logements.type,
+      typologie: logements.typologie,
+      surfaceM2: logements.surfaceM2,
+      etiquetteDpe: logements.etiquetteDpe,
+      etiquetteGes: logements.etiquetteGes,
+      adresse: logements.adresse,
+      complement: logements.complement,
+      etage: logements.etage,
+      residence: logements.residence,
+      codePostal: logements.codePostal,
+      commune: logements.commune,
+      statut: logements.statut,
+      prochaineAction: logements.prochaineAction,
+      lat: logements.lat,
+      lon: logements.lon,
+      localisation: logements.localisation,
+      assigneNom: users.nom,
+      distanceKm: sql<number | null>`(select min(x.distance_km) from logement_zones x where x.numero_dpe = ${logements.numeroDpe})`,
+      zonesNoms: sql<string | null>`(select string_agg(z.nom, ', ' order by z.nom) from logement_zones x join zones z on z.id = x.zone_id where x.numero_dpe = ${logements.numeroDpe})`,
+    })
+    .from(logements)
+    .leftJoin(users, eq(users.id, logements.assigneA));
+}
+
+export const ORDER = [desc(logements.dateReception), logements.numeroDpe];
