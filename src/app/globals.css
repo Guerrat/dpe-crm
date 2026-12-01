@@ -35,3 +35,113 @@ body {
     @apply px-3 py-2 align-top text-sm;
   }
 }
+
+/* --- Carte des logements (Leaflet) ------------------------------------------ */
+
+/* Pin en goutte, couleur de l'étiquette DPE, lettre au centre */
+.dpe-pin-wrap {
+  position: relative;
+}
+.dpe-pin {
+  position: absolute;
+  left: 2px;
+  top: 1px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: var(--bg);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgb(15 23 42 / 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.dpe-pin span {
+  transform: rotate(45deg);
+  color: var(--fg);
+  font: 700 12px/1 var(--font-geist-sans), system-ui, sans-serif;
+}
+
+/* Badge NEW en haut à droite du pin ou du regroupement */
+.dpe-new {
+  position: absolute;
+  top: -7px;
+  right: -16px;
+  padding: 2px 4px;
+  border-radius: 9999px;
+  background: #dc2626;
+  color: #fff;
+  border: 1.5px solid #fff;
+  font: 800 8.5px/1 var(--font-geist-sans), system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.4);
+  pointer-events: none;
+}
+
+/* Regroupement de pins */
+.dpe-cluster {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: #0369a1;
+  color: #fff;
+  border: 3px solid rgb(255 255 255 / 0.85);
+  box-shadow: 0 0 0 4px rgb(3 105 161 / 0.25);
+  font: 700 13px/1 var(--font-geist-sans), system-ui, sans-serif;
+}
+.dpe-cluster .dpe-new {
+  top: -6px;
+  right: -12px;
+}
+
+/* Bulle d'information */
+.dpe-popup {
+  position: relative;
+  font: 13px/1.35 var(--font-geist-sans), system-ui, sans-serif;
+  color: #0f172a;
+  min-width: 200px;
+}
+.dpe-popup-titre {
+  font-weight: 600;
+  padding-right: 34px;
+}
+.dpe-popup-sous {
+  color: #64748b;
+  font-size: 12px;
+  margin-top: 2px;
+}
+.dpe-popup-ligne {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.dpe-popup-etiquette {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  font-weight: 700;
+}
+.dpe-popup-new {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 2px 5px;
+  border-radius: 9999px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+}
+.dpe-popup-lien {
+  display: inline-block;
+  margin-top: 8px;
+  font-weight: 600;
+  color: #075985 !important;
+}

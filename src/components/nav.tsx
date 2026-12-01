@@ -9,6 +9,7 @@ export function Nav({ isAdmin }: { isAdmin: boolean }) {
   const items = [
     { href: "/logements", label: "Logements", active: path.startsWith("/logements") && !relance },
     { href: "/logements?relance=1", label: "À relancer", active: path === "/logements" && relance },
+    { href: "/carte", label: "Carte", active: path === "/carte" },
     { href: "/zones", label: "Zones", active: path === "/zones" },
     { href: "/synchro", label: "Synchro", active: path === "/synchro" },
     ...(isAdmin ? [{ href: "/equipe", label: "Équipe", active: path === "/equipe" }] : []),

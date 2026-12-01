@@ -6,24 +6,14 @@ import { logements, syncRuns, users, zones } from "@/db/schema";
 import { requireUser } from "@/lib/dal";
 import { dateFr, JEU_LABEL, STATUTS, todayIso } from "@/lib/labels";
 import { ORDER, listSelect, parseFilters, whereFor } from "@/lib/logements-query";
-import { ETIQUETTES, TYPES_BATIMENT } from "@/lib/settings";
 import { Etiquette, PageTitle, StatutBadge } from "@/components/ui";
+import { FiltresLogements, VueSwitch } from "@/components/filtres-logements";
+import { toQuery } from "@/lib/query-string";
 import { BulkDeleteForm } from "./bulk-delete-form";
 
 export const metadata: Metadata = { title: "Logements" };
 
 const PAGE_SIZE = 50;
-
-function toQuery(sp: Record<string, string | string[] | undefined>, override: Record<string, string | null>) {
-  const q = new URLSearchParams();
-  for (const [k, v] of Object.entries(sp)) {
-    if (k in override) continue;
-    for (const x of Array.isArray(v) ? v : v ? [v] : []) q.append(k, x);
-  }
-  for (const [k, v] of Object.entries(override)) if (v) q.set(k, v);
-  const s = q.toString();
-  return s ? `?${s}` : "";
-}
 
 export default async function LogementsPage({ searchParams }: PageProps<"/logements">) {
   const user = await requireUser();
@@ -62,6 +52,9 @@ export default async function LogementsPage({ searchParams }: PageProps<"/logeme
       >
         {f.relance ? "À relancer" : "Logements"}
       </PageTitle>
+      <div className="mb-3 flex justify-end">
+        <VueSwitch current="liste" sp={sp} />
+      </div>
 
       {/* Compteurs par statut */}
       <div className="mb-4 flex flex-wrap gap-2">
@@ -84,85 +77,13 @@ export default async function LogementsPage({ searchParams }: PageProps<"/logeme
         </Link>
       </div>
 
-      {/* Filtres (formulaire GET : l'URL garde les filtres, partageable) */}
-      <form className="card mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6" method="get">
-        {f.relance && <input type="hidden" name="relance" value="1" />}
-        <label className="label col-span-2">
-          Recherche
-          <input name="q" defaultValue={f.q} placeholder="Adresse, commune, n° DPE, complément…" className="input" />
-        </label>
-        <label className="label">
-          Zone
-          <select name="zone" defaultValue={f.zone} className="input">
-            <option value="">Toutes</option>
-            <option value="aucune">Aucune</option>
-            {zonesList.map((z) => (
-              <option key={z.id} value={z.id}>{z.nom}</option>
-            ))}
-          </select>
-        </label>
-        <label className="label">
-          Statut
-          <select name="statut" defaultValue={f.statut} className="input">
-            <option value="">Tous</option>
-            {STATUTS.map((s) => (
-              <option key={s.value} value={s.value}>{s.label}</option>
-            ))}
-          </select>
-        </label>
-        <label className="label">
-          Assigné à
-          <select name="assigne" defaultValue={f.assigne} className="input">
-            <option value="">Tout le monde</option>
-            <option value="moi">Moi</option>
-            <option value="personne">Personne</option>
-            {membres.map((m) => (
-              <option key={m.id} value={m.id}>{m.nom}</option>
-            ))}
-          </select>
-        </label>
-        <label className="label">
-          Type
-          <select name="type" defaultValue={f.type} className="input">
-            <option value="">Tous</option>
-            {TYPES_BATIMENT.map((t) => (
-              <option key={t} value={t}>{t}</option>
-            ))}
-          </select>
-        </label>
-        <label className="label">
-          Logement
-          <select name="jeu" defaultValue={f.jeu} className="input">
-            <option value="">Existant et neuf</option>
-            <option value="existant">Existant</option>
-            <option value="neuf">Neuf</option>
-          </select>
-        </label>
-        <label className="label">
-          DPE reçu depuis
-          <input type="date" name="depuis" defaultValue={f.depuis} className="input" />
-        </label>
-        <fieldset className="label col-span-2">
-          <legend className="mb-1">Étiquette DPE</legend>
-          <div className="flex flex-wrap gap-2">
-            {ETIQUETTES.map((e) => (
-              <label key={e} className="flex items-center gap-1 text-sm font-normal text-slate-700">
-                <input type="checkbox" name="etiquette" value={e} defaultChecked={f.etiquettes.includes(e)} />
-                <Etiquette value={e} />
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <label className="flex items-end gap-2 pb-1.5 text-sm text-slate-600">
-          <input type="checkbox" name="opposition" value="1" defaultChecked={f.opposition} />
-          Inclure les oppositions
-        </label>
-        <div className="col-span-2 flex flex-wrap items-end justify-end gap-2 md:col-span-3 lg:col-span-3">
-          <Link href={f.relance ? "/logements?relance=1" : "/logements"} className="btn">Réinitialiser</Link>
-          <a href={`/api/export${toQuery(sp, { page: null })}`} className="btn">Exporter en CSV</a>
-          <button type="submit" className="btn-primary">Filtrer</button>
-        </div>
-      </form>
+      <FiltresLogements
+        f={f}
+        zones={zonesList}
+        membres={membres}
+        basePath="/logements"
+        actions={<a href={`/api/export${toQuery(sp, { page: null })}`} className="btn">Exporter en CSV</a>}
+      />
 
       <BulkDeleteForm enabled={isAdmin}>
       <div className="card overflow-x-auto p-0">
