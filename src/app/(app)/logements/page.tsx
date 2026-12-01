@@ -8,6 +8,7 @@ import { dateFr, JEU_LABEL, STATUTS, todayIso } from "@/lib/labels";
 import { ORDER, listSelect, parseFilters, whereFor } from "@/lib/logements-query";
 import { ETIQUETTES, TYPES_BATIMENT } from "@/lib/settings";
 import { Etiquette, PageTitle, StatutBadge } from "@/components/ui";
+import { BulkDeleteForm } from "./bulk-delete-form";
 
 export const metadata: Metadata = { title: "Logements" };
 
@@ -26,6 +27,7 @@ function toQuery(sp: Record<string, string | string[] | undefined>, override: Re
 
 export default async function LogementsPage({ searchParams }: PageProps<"/logements">) {
   const user = await requireUser();
+  const isAdmin = user.role === "admin";
   const sp = await searchParams;
   const f = parseFilters(sp);
   const page = Math.max(1, Number(Array.isArray(sp.page) ? sp.page[0] : sp.page) || 1);
@@ -93,6 +95,7 @@ export default async function LogementsPage({ searchParams }: PageProps<"/logeme
           Zone
           <select name="zone" defaultValue={f.zone} className="input">
             <option value="">Toutes</option>
+            <option value="aucune">Aucune</option>
             {zonesList.map((z) => (
               <option key={z.id} value={z.id}>{z.nom}</option>
             ))}
@@ -161,10 +164,16 @@ export default async function LogementsPage({ searchParams }: PageProps<"/logeme
         </div>
       </form>
 
+      <BulkDeleteForm enabled={isAdmin}>
       <div className="card overflow-x-auto p-0">
         <table className="w-full min-w-[900px]">
           <thead className="border-b border-slate-200 bg-slate-50">
             <tr>
+              {isAdmin && (
+                <th className="th w-8">
+                  <input type="checkbox" data-select-all="" aria-label="Tout sélectionner sur cette page" className="align-middle" />
+                </th>
+              )}
               <th className="th">Reçu le</th>
               <th className="th">Adresse</th>
               <th className="th">Logement</th>
@@ -178,13 +187,24 @@ export default async function LogementsPage({ searchParams }: PageProps<"/logeme
           <tbody className="divide-y divide-slate-100">
             {rows.length === 0 && (
               <tr>
-                <td colSpan={8} className="td py-10 text-center text-slate-500">
+                <td colSpan={isAdmin ? 9 : 8} className="td py-10 text-center text-slate-500">
                   Aucun logement ne correspond à ces filtres.
                 </td>
               </tr>
             )}
             {rows.map((r) => (
-              <tr key={r.numeroDpe} className="hover:bg-sky-50/50">
+              <tr key={r.numeroDpe} className="hover:bg-sky-50/50 has-[:checked]:bg-red-50/60">
+                {isAdmin && (
+                  <td className="td">
+                    <input
+                      type="checkbox"
+                      name="numero"
+                      value={r.numeroDpe}
+                      aria-label={`Sélectionner ${r.adresse ?? r.numeroDpe}`}
+                      className="align-middle"
+                    />
+                  </td>
+                )}
                 <td className="td whitespace-nowrap tabular-nums text-slate-600">{dateFr(r.dateReception)}</td>
                 <td className="td">
                   <Link href={`/logements/${r.numeroDpe}`} className="font-medium text-sky-800 hover:underline">
@@ -228,6 +248,7 @@ export default async function LogementsPage({ searchParams }: PageProps<"/logeme
           </tbody>
         </table>
       </div>
+      </BulkDeleteForm>
 
       <div className="mt-3 flex items-center justify-between text-sm text-slate-600">
         <span>{total.toLocaleString("fr-FR")} logement{total > 1 ? "s" : ""}</span>

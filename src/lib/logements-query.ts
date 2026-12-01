@@ -56,6 +56,9 @@ export function whereFor(f: Filters, userId: number): SQL | undefined {
     c.push(
       sql`exists (select 1 from logement_zones x where x.numero_dpe = ${logements.numeroDpe} and x.zone_id = ${Number(f.zone)})`,
     );
+  } else if (f.zone === "aucune") {
+    // Logements rattachés à aucune zone (par exemple après la suppression d'une zone).
+    c.push(sql`not exists (select 1 from logement_zones x where x.numero_dpe = ${logements.numeroDpe})`);
   }
   if (f.jeu === "existant" || f.jeu === "neuf") c.push(eq(logements.jeu, f.jeu));
   if (TYPES_BATIMENT.includes(f.type)) c.push(eq(logements.type, f.type));

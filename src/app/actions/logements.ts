@@ -1,10 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { activites, logements, users } from "@/db/schema";
-import { requireUser } from "@/lib/dal";
+import { requireAdmin, requireUser } from "@/lib/dal";
 import { isStatut, STATUT_LABEL, TYPES_ACTIVITE } from "@/lib/labels";
 
 export async function updateSuivi(numero: string, fd: FormData) {
@@ -64,4 +64,23 @@ export async function addActivite(numero: string, fd: FormData) {
   const db = await getDb();
   await db.insert(activites).values({ numeroDpe: numero, userId: user.id, type, contenu });
   revalidatePath(`/logements/${numero}`);
+}
+
+const NUMERO_DPE = /^[0-9A-Z]{13}$/;
+const MAX_SUPPRESSION = 1000;
+
+/**
+ * Supprime définitivement des logements (réservé aux administrateurs).
+ * Leur historique et leurs rattachements aux zones partent avec eux (cascade).
+ * Un logement supprimé peut revenir si une synchro le récupère à nouveau.
+ */
+export async function deleteLogements(fd: FormData) {
+  await requireAdmin();
+  const numeros = [...new Set(fd.getAll("numero").map(String))].filter((n) => NUMERO_DPE.test(n));
+  if (numeros.length === 0) return;
+  if (numeros.length > MAX_SUPPRESSION) throw new Error(`Au plus ${MAX_SUPPRESSION} logements à la fois.`);
+
+  const db = await getDb();
+  await db.delete(logements).where(inArray(logements.numeroDpe, numeros));
+  revalidatePath("/logements");
 }
