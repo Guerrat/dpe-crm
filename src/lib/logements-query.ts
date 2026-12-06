@@ -5,6 +5,7 @@ import { logements, users } from "@/db/schema";
 import { isStatut, todayIso } from "./labels";
 import { ETIQUETTES, TYPES_BATIMENT } from "./settings";
 import { ENERGIES, METHODE_GENEREE_IMMEUBLE } from "./dpe-regles";
+import { NIVEAUX, niveauSql, scoreSql, type Niveau } from "./potentiel";
 
 export type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -33,6 +34,10 @@ export interface Filters {
   sansImmeuble: boolean;
   /** Famille d'énergie de chauffage (voir ENERGIES), "" = toutes. */
   energie: string;
+  /** Niveau de potentiel (voir NIVEAUX), "" = tous. */
+  niveau: Niveau | "";
+  /** Ordre de la liste : les plus récents (défaut) ou le meilleur potentiel d'abord. */
+  tri: "recent" | "potentiel";
 }
 
 /** Logement à jour : pas remplacé par un DPE plus récent. */
@@ -65,6 +70,8 @@ export function parseFilters(sp: SearchParams): Filters {
     surfaceMax: surface(sp.surface_max),
     sansImmeuble: first(sp.sans_immeuble) === "1",
     energie: ENERGIES.some((e) => e.value === first(sp.energie)) ? first(sp.energie) : "",
+    niveau: NIVEAUX.find((n) => n.value === first(sp.niveau))?.value ?? "",
+    tri: first(sp.tri) === "potentiel" ? "potentiel" : "recent",
   };
 }
 
@@ -108,6 +115,7 @@ export function whereFor(f: Filters, userId: number): SQL | undefined {
   if (f.sansImmeuble) c.push(sql`${logements.methodeDpe} is distinct from ${METHODE_GENEREE_IMMEUBLE}`);
   const energie = ENERGIES.find((e) => e.value === f.energie);
   if (energie) c.push(or(...energie.motifs.map((m) => like(logements.energieChauffage, m))));
+  if (f.niveau) c.push(niveauSql(f.niveau, todayIso()));
   return and(...c);
 }
 
@@ -139,6 +147,7 @@ export function listSelect(db: Db) {
       localisation: logements.localisation,
       assigneNom: users.nom,
       nouveau: estNouveau,
+      score: scoreSql(todayIso()),
       distanceKm: sql<number | null>`(select min(x.distance_km) from logement_zones x where x.numero_dpe = ${logements.numeroDpe})`,
       zonesNoms: sql<string | null>`(select string_agg(z.nom, ', ' order by z.nom) from logement_zones x join zones z on z.id = x.zone_id where x.numero_dpe = ${logements.numeroDpe})`,
     })
@@ -146,4 +155,10 @@ export function listSelect(db: Db) {
     .leftJoin(users, eq(users.id, logements.assigneA));
 }
 
-export const ORDER = [desc(logements.dateReception), logements.numeroDpe];
+export const ORDER: SQL[] = [desc(logements.dateReception), sql`${logements.numeroDpe}`];
+
+/** Ordre de la liste et de l'export : par date, ou par potentiel (hors prospection en dernier). */
+export function orderFor(f: Filters): SQL[] {
+  if (f.tri !== "potentiel") return ORDER;
+  return [sql`${scoreSql(todayIso())} desc nulls last`, ...ORDER];
+}

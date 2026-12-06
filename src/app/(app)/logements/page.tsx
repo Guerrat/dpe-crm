@@ -5,8 +5,8 @@ import { getDb } from "@/db";
 import { logements, syncRuns, users, zones } from "@/db/schema";
 import { requireUser } from "@/lib/dal";
 import { dateFr, JEU_LABEL, STATUTS, todayIso } from "@/lib/labels";
-import { estNouveau, nonRemplace, ORDER, listSelect, parseFilters, whereFor } from "@/lib/logements-query";
-import { Etiquette, NewBadge, PageTitle, StatutBadge } from "@/components/ui";
+import { estNouveau, nonRemplace, listSelect, orderFor, parseFilters, whereFor } from "@/lib/logements-query";
+import { Etiquette, NewBadge, PageTitle, PotentielBadge, StatutBadge } from "@/components/ui";
 import { FiltresLogements, VueSwitch } from "@/components/filtres-logements";
 import { toQuery } from "@/lib/query-string";
 import { genreDpe } from "@/lib/dpe-regles";
@@ -36,7 +36,7 @@ export default async function LogementsPage({ searchParams }: PageProps<"/logeme
   const [[{ total }], rows, parStatut, [{ aRelancer }], [{ nouveauxDuJour }], zonesList, membres, [derniere]] =
     await Promise.all([
       db.select({ total: count() }).from(logements).where(where),
-      listSelect(db).where(where).orderBy(...ORDER).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE),
+      listSelect(db).where(where).orderBy(...orderFor(f)).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE),
       db.select({ statut: logements.statut, n: count() }).from(logements).where(nonRemplace).groupBy(logements.statut),
       db
         .select({ aRelancer: count() })
@@ -153,7 +153,7 @@ export default async function LogementsPage({ searchParams }: PageProps<"/logeme
 
       <BulkDeleteForm enabled={isAdmin}>
         <div className="overflow-x-auto pb-1">
-          <table className="w-full min-w-[980px] border-separate border-spacing-y-2">
+          <table className="w-full min-w-[1080px] border-separate border-spacing-y-2">
             <thead>
               <tr>
                 {isAdmin && (
@@ -164,6 +164,7 @@ export default async function LogementsPage({ searchParams }: PageProps<"/logeme
                 <th className={`th ${isAdmin ? "" : "pl-5"}`} colSpan={2}>Logement</th>
                 <th className="th">Type</th>
                 <th className="th">Zone</th>
+                <th className="th">Potentiel</th>
                 <th className="th">Statut</th>
                 <th className="th">Assigné</th>
                 <th className="th">Relance</th>
@@ -173,7 +174,7 @@ export default async function LogementsPage({ searchParams }: PageProps<"/logeme
             <tbody>
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={isAdmin ? 9 : 8} className="rounded-[28px] bg-white px-6 py-12 text-center text-slate-500">
+                  <td colSpan={isAdmin ? 10 : 9} className="rounded-[28px] bg-white px-6 py-12 text-center text-slate-500">
                     Rien à afficher ici pour l’instant. Essayez d’élargir un peu les filtres.
                   </td>
                 </tr>
@@ -238,6 +239,7 @@ export default async function LogementsPage({ searchParams }: PageProps<"/logeme
                         {r.distanceKm !== null ? `${r.distanceKm.toLocaleString("fr-FR")} km` : r.localisation === "code_postal" ? "par code postal" : ""}
                       </span>
                     </td>
+                    <td className="td align-middle"><PotentielBadge score={r.score} /></td>
                     <td className="td align-middle"><StatutBadge statut={r.statut} /></td>
                     <td className="td align-middle text-slate-600">{r.assigneNom ?? <span className="text-slate-400">Personne</span>}</td>
                     <td className={`td align-middle whitespace-nowrap tabular-nums ${relanceEchue ? "font-bold text-sky-700" : "text-slate-600"}`}>

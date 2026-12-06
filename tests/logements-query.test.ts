@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { createPgliteDb, type Db } from "@/db";
 import { logements } from "@/db/schema";
-import { listSelect, parseFilters, whereFor } from "@/lib/logements-query";
+import { listSelect, orderFor, parseFilters, whereFor } from "@/lib/logements-query";
+import { todayIso } from "@/lib/labels";
 import { METHODE_GENEREE_IMMEUBLE } from "@/lib/dpe-regles";
 
 describe("parseFilters", () => {
@@ -77,5 +78,50 @@ describe("whereFor", () => {
     expect(await numeros({ surface_min: "60", surface_max: "75,5" })).toEqual(["B", "F"]);
     expect(await numeros({ surface_min: "100" })).toEqual(["C"]);
     expect(await numeros({ surface_max: "30" })).toEqual(["A"]);
+  });
+});
+
+describe("potentiel : filtre par niveau et tri", () => {
+  let db: Db;
+  const il_y_a = (jours: number) => {
+    const d = new Date(`${todayIso()}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - jours);
+    return d.toISOString().slice(0, 10);
+  };
+  const liste = async (sp: Record<string, string>) => {
+    const f = parseFilters(sp);
+    return (await listSelect(db).where(whereFor(f, 1)).orderBy(...orderFor(f))).map((r) => [r.numeroDpe, r.score]);
+  };
+
+  beforeEach(async () => {
+    db = await createPgliteDb();
+    const base = { jeu: "existant", methodeDpe: "dpe appartement individuel", codePostal: "33000" };
+    await db.insert(logements).values([
+      // 30 (récent) + 15 (visite) + 25 (G) = 70 : prioritaire
+      { ...base, numeroDpe: "P", dateEtablissement: il_y_a(5), dateReception: il_y_a(4), etiquetteDpe: "G" },
+      // 30 + 15 = 45 : à suivre
+      { ...base, numeroDpe: "S", dateEtablissement: il_y_a(10), dateReception: il_y_a(9), etiquetteDpe: "D" },
+      // 15 (visite seule, DPE ancien) : classique, mais le plus récent reçu
+      { ...base, numeroDpe: "C", dateEtablissement: il_y_a(400), dateReception: il_y_a(1), etiquetteDpe: "C" },
+      // Hors prospection : pas de score
+      { ...base, numeroDpe: "M", dateEtablissement: il_y_a(2), dateReception: il_y_a(2), etiquetteDpe: "G", statut: "mandat_signe" },
+    ]);
+  });
+
+  it("lit le niveau et le tri, avec des valeurs par défaut sûres", () => {
+    expect(parseFilters({ niveau: "prioritaire", tri: "potentiel" })).toMatchObject({ niveau: "prioritaire", tri: "potentiel" });
+    expect(parseFilters({ niveau: "urgent", tri: "prix" })).toMatchObject({ niveau: "", tri: "recent" });
+  });
+
+  it("trie par meilleur potentiel, les hors prospection en dernier", async () => {
+    expect(await liste({ tri: "potentiel" })).toEqual([["P", 70], ["S", 45], ["C", 15], ["M", null]]);
+    // Par défaut : les plus récemment reçus d'abord.
+    expect((await liste({})).map(([n]) => n)).toEqual(["C", "M", "P", "S"]);
+  });
+
+  it("filtre par niveau", async () => {
+    expect(await liste({ niveau: "prioritaire" })).toEqual([["P", 70]]);
+    expect(await liste({ niveau: "a_suivre" })).toEqual([["S", 45]]);
+    expect(await liste({ niveau: "classique" })).toEqual([["C", 15]]);
   });
 });

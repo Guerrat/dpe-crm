@@ -5,7 +5,8 @@ import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { activites, logementZones, logements, users, zones } from "@/db/schema";
 import { requireUser } from "@/lib/dal";
-import { ACTIVITE_LABEL, dateFr, JEU_LABEL, RAPPEL_CONSENTEMENT_APPEL, STATUTS, TYPES_ACTIVITE } from "@/lib/labels";
+import { ACTIVITE_LABEL, dateFr, JEU_LABEL, RAPPEL_CONSENTEMENT_APPEL, STATUTS, todayIso, TYPES_ACTIVITE } from "@/lib/labels";
+import { potentiel } from "@/lib/potentiel";
 import { liensExternes } from "@/lib/liens-externes";
 import {
   echeanceLocation,
@@ -15,7 +16,7 @@ import {
   ISOLATION_COULEUR,
 } from "@/lib/dpe-regles";
 import { addActivite, updateSuivi } from "@/app/actions/logements";
-import { Etiquette, StatutBadge } from "@/components/ui";
+import { Etiquette, PotentielBadge, StatutBadge } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 
 export const metadata: Metadata = { title: "Fiche logement" };
@@ -66,6 +67,7 @@ export default async function LogementPage({ params }: PageProps<"/logements/[nu
     ["Plancher bas", l.isolationPlancherBas],
   ].filter((x): x is [string, string] => x[1] !== null);
   const virgule = (n: number) => n.toLocaleString("fr-FR");
+  const pot = potentiel(l, todayIso());
 
   return (
     <>
@@ -198,6 +200,35 @@ export default async function LogementPage({ params }: PageProps<"/logements/[nu
         </div>
 
         <div className="flex flex-col gap-4">
+          {/* Potentiel : score expliqué (lot 3) */}
+          <section className="card h-fit">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="text-sm font-semibold">Potentiel</h2>
+              <PotentielBadge score={pot.score} size="lg" />
+            </div>
+            {pot.score === null ? (
+              <p className="text-sm text-slate-600">{pot.horsProspection}</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {pot.raisons.map((r) => (
+                  <li key={r.texte} className="flex items-start gap-3 text-sm">
+                    <span
+                      className={`mt-0.5 w-10 flex-none rounded-full py-0.5 text-center text-xs font-bold tabular-nums ${
+                        r.points > 0 ? "bg-[#dcf0e1] text-[#1f6337]" : r.points < 0 ? "bg-[#fde4e2] text-[#9b2c24]" : "bg-slate-100 text-slate-500"
+                      }`}
+                    >
+                      {r.points > 0 ? `+${r.points}` : r.points === 0 ? "0" : `−${-r.points}`}
+                    </span>
+                    <span>{r.texte}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-4 border-t border-slate-100 pt-3 text-xs leading-relaxed text-slate-500">
+              Le score décrit le logement et son DPE, pas ses occupants. C’est un ordre de priorité, pas une probabilité de vente.
+            </p>
+          </section>
+
           {/* Énergie et travaux (champs ADEME du lot 2) */}
           <section className="card h-fit">
             <h2 className="mb-3 text-sm font-semibold">Énergie et travaux</h2>

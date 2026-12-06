@@ -3,6 +3,7 @@ import type { Filters } from "@/lib/logements-query";
 import { STATUTS } from "@/lib/labels";
 import { ETIQUETTES, TYPES_BATIMENT } from "@/lib/settings";
 import { ENERGIES } from "@/lib/dpe-regles";
+import { NIVEAUX } from "@/lib/potentiel";
 import { toQuery, type SearchParamsRecord } from "@/lib/query-string";
 import { Etiquette } from "@/components/ui";
 
@@ -127,7 +128,25 @@ export function FiltresLogements({
           ))}
         </div>
       </fieldset>
-      <div className="col-span-2 flex flex-wrap items-end gap-x-5 gap-y-1.5 pb-1 text-sm text-slate-600 md:col-span-3 lg:col-span-4">
+      <label className="label">
+        Potentiel
+        <select name="niveau" defaultValue={f.niveau} className="input">
+          <option value="">Tous</option>
+          {NIVEAUX.map((n) => (
+            <option key={n.value} value={n.value}>{n.label}</option>
+          ))}
+        </select>
+      </label>
+      {basePath === "/logements" && (
+        <label className="label">
+          Trier par
+          <select name="tri" defaultValue={f.tri} className="input">
+            <option value="recent">Plus récents</option>
+            <option value="potentiel">Potentiel</option>
+          </select>
+        </label>
+      )}
+      <div className="col-span-2 flex flex-wrap items-end gap-x-5 gap-y-1.5 pb-1 text-sm text-slate-600 md:col-span-3 lg:col-span-2">
         <label className="flex items-center gap-2">
           <input type="checkbox" name="opposition" value="1" defaultChecked={f.opposition} />
           Inclure les oppositions

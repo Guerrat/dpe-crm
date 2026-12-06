@@ -5,6 +5,42 @@ Un lot est « non publié » tant qu'il n'est pas fusionné dans `main` et dépl
 
 ---
 
+## Lot 3 : score de potentiel expliqué (non publié)
+
+Branche `claude/lot-3-score-potentiel`, construite sur le lot 2.
+
+### Nouveautés
+
+- **Score de potentiel** de 0 à 100 sur chaque logement, en trois niveaux : **Prioritaire** (60 et plus), **À suivre** (35 à 59) et **Classique**.
+- **Les raisons sont affichées** sur la fiche, avec leurs points :
+
+  | Critère | Points |
+  |---|---|
+  | DPE établi depuis moins de 30 jours / 90 jours / 6 mois (un DPE se fait juste avant une vente ou une location) | +30 / +20 / +10 |
+  | Logement visité par le diagnostiqueur | +15 |
+  | DPE déduit de celui de l'immeuble, ou logement neuf | −10 |
+  | Classé G, donc plus louable | +25 |
+  | Classé F (location interdite en 2028) / classé E (en 2034) | +15 / +5 |
+  | DPE refait | +10 |
+  | Travaux à prévoir : isolation insuffisante ou plus de 3 000 € d'énergie par an | +10 |
+  | Échange en cours : intéressé, rendez-vous ou estimation proposée | +20 |
+
+- **Hors prospection** : un logement en opposition, pas intéressé, au mandat signé ou perdu, ou dont le DPE a été remplacé, n'a pas de score.
+- **Liste** : une colonne « Potentiel », un tri « Trier par : Potentiel » et un filtre par niveau, aussi disponible sur la carte. L'export CSV gagne deux colonnes, `potentiel` et `niveau`.
+
+### À savoir
+
+- Le score décrit **le logement et son DPE, jamais ses occupants**. Ce n'est pas une probabilité de vente, mais un ordre de priorité.
+- Il se recalcule chaque jour : un DPE perd des points en vieillissant.
+- Les critères proposés par ChatGPT qu'on ne peut pas mesurer avec des données ouvertes ont été laissés de côté : bien détenu depuis 15 ans, forte demande, potentiel de division. Le barème sera ajusté quand les statuts « Mandat signé » et « Mandat perdu » auront assez d'historique.
+
+### Technique
+
+- Pas de migration : le score est calculé à la volée.
+- Le barème est défini dans `src/lib/potentiel.ts`. Il est écrit une fois en TypeScript, pour expliquer les raisons, et une fois en SQL, pour trier et filtrer. Un test compare les deux calculs sur 225 combinaisons de logements et à quatre dates.
+
+---
+
 ## Lot 2 : un DPE plus parlant (non publié)
 
 Branche `claude/lot-2-enrichissement-ademe`, construite sur le lot 1.

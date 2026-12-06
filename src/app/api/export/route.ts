@@ -1,7 +1,8 @@
 import { getDb } from "@/db";
 import { getCurrentUser } from "@/lib/dal";
 import { JEU_LABEL, STATUT_LABEL, todayIso } from "@/lib/labels";
-import { ORDER, listSelect, parseFilters, whereFor } from "@/lib/logements-query";
+import { listSelect, orderFor, parseFilters, whereFor } from "@/lib/logements-query";
+import { NIVEAU_LABEL, niveauDe } from "@/lib/potentiel";
 
 const COLONNES: [string, (r: Awaited<ReturnType<typeof rowsFor>>[number]) => unknown][] = [
   ["numero_dpe", (r) => r.numeroDpe],
@@ -21,6 +22,8 @@ const COLONNES: [string, (r: Awaited<ReturnType<typeof rowsFor>>[number]) => unk
   ["zones", (r) => r.zonesNoms],
   ["distance_km", (r) => r.distanceKm],
   ["statut", (r) => STATUT_LABEL[r.statut] ?? r.statut],
+  ["potentiel", (r) => r.score],
+  ["niveau", (r) => (r.score === null ? "" : NIVEAU_LABEL[niveauDe(r.score)])],
   ["assigne_a", (r) => r.assigneNom],
   ["prochaine_relance", (r) => r.prochaineAction],
   ["remplace_par", (r) => r.remplacePar],
@@ -38,7 +41,8 @@ async function rowsFor(sp: URLSearchParams, userId: number) {
     record[k] = v.length > 1 ? v : v[0];
   }
   const db = await getDb();
-  return listSelect(db).where(whereFor(parseFilters(record), userId)).orderBy(...ORDER);
+  const f = parseFilters(record);
+  return listSelect(db).where(whereFor(f, userId)).orderBy(...orderFor(f));
 }
 
 const cell = (v: unknown) => {

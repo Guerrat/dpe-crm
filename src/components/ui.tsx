@@ -1,4 +1,5 @@
 import { STATUT_LABEL } from "@/lib/labels";
+import { NIVEAU_LABEL, niveauDe } from "@/lib/potentiel";
 
 /** Couleurs officielles de l'étiquette énergie, de A (vert) à G (rouge). */
 const ETIQUETTE_COULEUR: Record<string, string> = {
@@ -46,6 +47,30 @@ export function StatutBadge({ statut }: { statut: string }) {
       className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${STATUT_COULEUR[statut] ?? "bg-slate-100 text-slate-700"}`}
     >
       {STATUT_LABEL[statut] ?? statut}
+    </span>
+  );
+}
+
+const NIVEAU_COULEUR: Record<string, string> = {
+  prioritaire: "bg-sky-600 text-white",
+  a_suivre: "bg-abricot text-[#7a4a00]",
+  classique: "bg-slate-100 text-slate-600",
+};
+
+/** Score de potentiel et son niveau ; « – » hors prospection (opposition, mandat, DPE remplacé…). */
+export function PotentielBadge({ score, size = "sm" }: { score: number | null; size?: "sm" | "lg" }) {
+  if (score === null) {
+    return <span className="text-slate-400" title="Hors prospection">–</span>;
+  }
+  const niveau = niveauDe(score);
+  const dim = size === "lg" ? "gap-2 px-4 py-1.5 text-sm" : "gap-1.5 px-2.5 py-0.5 text-xs";
+  return (
+    <span
+      className={`inline-flex items-center whitespace-nowrap rounded-full font-bold ${dim} ${NIVEAU_COULEUR[niveau]}`}
+      title={`Potentiel ${score} sur 100`}
+    >
+      <span className={`font-display tabular-nums ${size === "lg" ? "text-lg" : "text-sm"}`}>{score}</span>
+      {NIVEAU_LABEL[niveau]}
     </span>
   );
 }
