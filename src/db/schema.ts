@@ -114,6 +114,22 @@ export const logements = pgTable(
     lat: doublePrecision("lat"),
     lon: doublePrecision("lon"),
     localisation: text("localisation"), // rayon | code_postal
+    // Enrichissement ADEME (lot 2)
+    methodeDpe: text("methode_dpe"), // methode_application_dpe, telle que publiée
+    dpeImmeuble: text("dpe_immeuble"), // numero_dpe_immeuble_associe
+    coutAnnuelEur: doublePrecision("cout_annuel_eur"), // cout_total_5_usages, estimation conventionnelle
+    energieChauffage: text("energie_chauffage"),
+    installationChauffage: text("installation_chauffage"), // individuel | collectif | mixte
+    isolationEnveloppe: text("isolation_enveloppe"),
+    isolationMurs: text("isolation_murs"),
+    isolationMenuiseries: text("isolation_menuiseries"),
+    isolationPlancherBas: text("isolation_plancher_bas"),
+    isolationToiture: text("isolation_toiture"),
+    /**
+     * Version des champs ADEME lus pour ce DPE : 1 = avant le lot 2, 2 = avec l'enrichissement.
+     * Le rattrapage relit les DPE dont la version est inférieure à CHAMPS_ADEME_VERSION.
+     */
+    champsAdeme: integer("champs_ademe").notNull().default(1),
     firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     // Suivi CRM

@@ -24,6 +24,9 @@ const COLONNES: [string, (r: Awaited<ReturnType<typeof rowsFor>>[number]) => unk
   ["assigne_a", (r) => r.assigneNom],
   ["prochaine_relance", (r) => r.prochaineAction],
   ["remplace_par", (r) => r.remplacePar],
+  ["methode_dpe", (r) => r.methodeDpe],
+  ["cout_annuel_eur", (r) => r.coutAnnuelEur],
+  ["energie_chauffage", (r) => r.energieChauffage],
   ["lat", (r) => r.lat],
   ["lon", (r) => r.lon],
 ];

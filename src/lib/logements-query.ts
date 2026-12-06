@@ -1,9 +1,10 @@
 import "server-only";
-import { and, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, inArray, isNotNull, isNull, like, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@/db";
 import { logements, users } from "@/db/schema";
 import { isStatut, todayIso } from "./labels";
 import { ETIQUETTES, TYPES_BATIMENT } from "./settings";
+import { ENERGIES, METHODE_GENEREE_IMMEUBLE } from "./dpe-regles";
 
 export type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -28,6 +29,10 @@ export interface Filters {
   /** Surface habitable en m² (null = pas de borne). */
   surfaceMin: number | null;
   surfaceMax: number | null;
+  /** Écarter les DPE d'appartement générés depuis le DPE de l'immeuble (pas de visite du logement). */
+  sansImmeuble: boolean;
+  /** Famille d'énergie de chauffage (voir ENERGIES), "" = toutes. */
+  energie: string;
 }
 
 /** Logement à jour : pas remplacé par un DPE plus récent. */
@@ -58,6 +63,8 @@ export function parseFilters(sp: SearchParams): Filters {
     remplaces: first(sp.remplaces) === "1",
     surfaceMin: surface(sp.surface_min),
     surfaceMax: surface(sp.surface_max),
+    sansImmeuble: first(sp.sans_immeuble) === "1",
+    energie: ENERGIES.some((e) => e.value === first(sp.energie)) ? first(sp.energie) : "",
   };
 }
 
@@ -97,6 +104,10 @@ export function whereFor(f: Filters, userId: number): SQL | undefined {
   if (f.surfaceMin !== null) c.push(gte(logements.surfaceM2, f.surfaceMin));
   if (f.surfaceMax !== null) c.push(lte(logements.surfaceM2, f.surfaceMax));
   if (!f.remplaces) c.push(nonRemplace);
+  // `is distinct from` garde les DPE pas encore complétés (méthode inconnue).
+  if (f.sansImmeuble) c.push(sql`${logements.methodeDpe} is distinct from ${METHODE_GENEREE_IMMEUBLE}`);
+  const energie = ENERGIES.find((e) => e.value === f.energie);
+  if (energie) c.push(or(...energie.motifs.map((m) => like(logements.energieChauffage, m))));
   return and(...c);
 }
 
@@ -119,6 +130,9 @@ export function listSelect(db: Db) {
       commune: logements.commune,
       statut: logements.statut,
       remplacePar: logements.remplacePar,
+      methodeDpe: logements.methodeDpe,
+      coutAnnuelEur: logements.coutAnnuelEur,
+      energieChauffage: logements.energieChauffage,
       prochaineAction: logements.prochaineAction,
       lat: logements.lat,
       lon: logements.lon,

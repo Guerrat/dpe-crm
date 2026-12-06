@@ -7,6 +7,8 @@ export interface FakeState {
   rayon: Record<string, AdemeRow[]>;
   /** Lignes renvoyées par la requête B (sans coordonnées), par jeu de données. */
   repli: Record<string, AdemeRow[]>;
+  /** Autres lignes connues de l'API, trouvables seulement par numéro (rattrapage). */
+  catalogue: Record<string, AdemeRow[]>;
   pageSize: number;
   calls: string[];
   failWith?: number;
@@ -17,6 +19,7 @@ export function fakeState(partial: Partial<FakeState> = {}): FakeState {
     updatedAt: { dpe03existant: "2026-11-25T20:12:52Z", dpe02neuf: "2026-11-25T22:15:58Z" },
     rayon: { dpe03existant: [], dpe02neuf: [] },
     repli: { dpe03existant: [], dpe02neuf: [] },
+    catalogue: { dpe03existant: [], dpe02neuf: [] },
     pageSize: 1000,
     calls: [],
     ...partial,
@@ -37,9 +40,16 @@ export function fakeFetch(state: FakeState): Fetcher {
       const [, dataset, lines] = m;
       if (!lines) return json({ dataUpdatedAt: state.updatedAt[dataset] });
       const sp = url.searchParams;
-      const source = sp.get("geo_distance") ? state.rayon[dataset] : state.repli[dataset];
-      const depuis = sp.get("date_reception_dpe_gte") ?? "0000";
-      const rows = (source ?? []).filter((r) => String(r.date_reception_dpe) >= depuis);
+      let rows: AdemeRow[];
+      const numeros = sp.get("numero_dpe_in")?.split(",");
+      if (numeros) {
+        const tout = [...(state.rayon[dataset] ?? []), ...(state.repli[dataset] ?? []), ...(state.catalogue[dataset] ?? [])];
+        rows = tout.filter((r) => numeros.includes(r.numero_dpe));
+      } else {
+        const source = sp.get("geo_distance") ? state.rayon[dataset] : state.repli[dataset];
+        const depuis = sp.get("date_reception_dpe_gte") ?? "0000";
+        rows = (source ?? []).filter((r) => String(r.date_reception_dpe) >= depuis);
+      }
       const offset = Number(sp.get("after") ?? 0);
       const page = rows.slice(offset, offset + state.pageSize);
       const next = offset + state.pageSize < rows.length ? new URL(url) : null;

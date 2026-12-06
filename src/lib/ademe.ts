@@ -13,7 +13,7 @@ export type Jeu = keyof typeof JEUX;
 export const PAGE_SIZE_API = 1000;
 export const DEFAULT_RETRY_DELAYS_MS = [2_000, 10_000, 30_000];
 
-export const SELECT_FIELDS = [
+const CHAMPS_COMMUNS = [
   "numero_dpe", "date_etablissement_dpe", "date_reception_dpe",
   "date_derniere_modification_dpe", "date_fin_validite_dpe", "numero_dpe_remplace",
   "type_batiment", "typologie_logement", "surface_habitable_logement",
@@ -26,7 +26,28 @@ export const SELECT_FIELDS = [
   "id_rnb", "numero_immatriculation_copropriete", "_geopoint",
 ];
 
-/** Ligne brute renvoyée par l'API (champs de SELECT_FIELDS + _geo_distance). */
+/** Champs d'enrichissement (lot 2) : méthode, coût, chauffage, isolation. */
+export const CHAMPS_ENRICHISSEMENT = [
+  "methode_application_dpe", "numero_dpe_immeuble_associe", "cout_total_5_usages",
+  "type_energie_principale_chauffage", "type_installation_chauffage",
+  "qualite_isolation_enveloppe", "qualite_isolation_murs", "qualite_isolation_menuiseries",
+  "qualite_isolation_plancher_bas", "qualite_isolation_plancher_haut_comble_amenage",
+];
+
+/**
+ * Champs qui n'existent que dans le jeu « existant » : l'API refuse tout le `select`
+ * si un champ demandé est absent du jeu (vérifié le 06/12/2026).
+ */
+const CHAMPS_EXISTANT_SEUL = [
+  "qualite_isolation_plancher_haut_comble_perdu", "qualite_isolation_plancher_haut_toit_terrasse",
+];
+
+/** Champs demandés à l'API pour un jeu donné. */
+export function selectFields(jeu: Jeu): string[] {
+  return [...CHAMPS_COMMUNS, ...CHAMPS_ENRICHISSEMENT, ...(jeu === "existant" ? CHAMPS_EXISTANT_SEUL : [])];
+}
+
+/** Ligne brute renvoyée par l'API (champs de selectFields + _geo_distance). */
 export type AdemeRow = Record<string, string | number | null | undefined> & { numero_dpe: string };
 
 export type Fetcher = typeof fetch;
@@ -96,12 +117,12 @@ export async function* iterLines(
   }
 }
 
-export function baseParams(depuis: string, typesBatiment: string[], etiquettes: string[]) {
+export function baseParams(jeu: Jeu, depuis: string, typesBatiment: string[], etiquettes: string[]) {
   const p: Record<string, string | number> = {
     date_reception_dpe_gte: depuis,
     sort: "date_reception_dpe",
     size: PAGE_SIZE_API,
-    select: SELECT_FIELDS.join(","),
+    select: selectFields(jeu).join(","),
   };
   if (typesBatiment.length) p.type_batiment_in = typesBatiment.join(",");
   if (etiquettes.length) p.etiquette_dpe_in = etiquettes.join(",");
@@ -116,6 +137,11 @@ export function paramsRayon(base: Record<string, string | number>, lon: number, 
 /** Requête B : DPE sans coordonnées, rattachés par code postal. */
 export function paramsRepli(base: Record<string, string | number>, codesPostaux: string[]) {
   return { ...base, qs: "NOT _exists_:_geopoint", code_postal_brut_in: codesPostaux.join(",") };
+}
+
+/** Relecture ciblée de DPE déjà en base, par numéro (rattrapage des nouveaux champs). */
+export function paramsNumeros(jeu: Jeu, numeros: string[]) {
+  return { numero_dpe_in: numeros.join(","), size: numeros.length, select: selectFields(jeu).join(",") };
 }
 
 // --- Géocodage des villes ------------------------------------------------------

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Filters } from "@/lib/logements-query";
 import { STATUTS } from "@/lib/labels";
 import { ETIQUETTES, TYPES_BATIMENT } from "@/lib/settings";
+import { ENERGIES } from "@/lib/dpe-regles";
 import { toQuery, type SearchParamsRecord } from "@/lib/query-string";
 import { Etiquette } from "@/components/ui";
 
@@ -81,6 +82,15 @@ export function FiltresLogements({
         </select>
       </label>
       <label className="label">
+        Chauffage
+        <select name="energie" defaultValue={f.energie} className="input">
+          <option value="">Toutes énergies</option>
+          {ENERGIES.map((e) => (
+            <option key={e.value} value={e.value}>{e.label}</option>
+          ))}
+        </select>
+      </label>
+      <label className="label">
         DPE reçu depuis
         <input type="date" name="depuis" defaultValue={f.depuis} className="input" />
       </label>
@@ -117,7 +127,7 @@ export function FiltresLogements({
           ))}
         </div>
       </fieldset>
-      <div className="flex flex-col justify-end gap-1.5 pb-1 text-sm text-slate-600">
+      <div className="col-span-2 flex flex-wrap items-end gap-x-5 gap-y-1.5 pb-1 text-sm text-slate-600 md:col-span-3 lg:col-span-4">
         <label className="flex items-center gap-2">
           <input type="checkbox" name="opposition" value="1" defaultChecked={f.opposition} />
           Inclure les oppositions
@@ -126,8 +136,15 @@ export function FiltresLogements({
           <input type="checkbox" name="remplaces" value="1" defaultChecked={f.remplaces} />
           Inclure les DPE remplacés
         </label>
+        <label
+          className="flex items-center gap-2"
+          title="Ces DPE d’appartement sont déduits du DPE de l’immeuble : le logement n’a pas forcément été visité, ce n’est pas un signe de vente."
+        >
+          <input type="checkbox" name="sans_immeuble" value="1" defaultChecked={f.sansImmeuble} />
+          Masquer les DPE « via l’immeuble »
+        </label>
       </div>
-      <div className="col-span-full flex flex-wrap items-end justify-end gap-2">
+      <div className="col-span-full flex flex-wrap items-end justify-end gap-2 lg:col-span-2">
         <Link href={f.relance ? `${basePath}?relance=1` : f.nouveau ? `${basePath}?nouveau=1` : basePath} className="btn">Réinitialiser</Link>
         {actions}
         <button type="submit" className="btn-primary">Filtrer</button>

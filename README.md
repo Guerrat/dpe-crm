@@ -18,6 +18,8 @@ Application de suivi des logements (appartements et maisons) qui viennent de fai
 - **Statuts commerciaux**, du premier contact au mandat : nouveau, à contacter, contacté, intéressé, rendez-vous, estimation proposée, mandat signé, à surveiller, pas intéressé, mandat perdu, opposition.
 - Le statut **Opposition** masque le logement des listes par défaut. Il sert aux personnes qui ne veulent pas être contactées.
 - **DPE refaits** : quand l'ADEME publie un DPE qui en remplace un autre, le nouveau reprend le suivi de l'ancien (statut, assignation, relance), une seule fois et avec une trace dans l'historique. Une opposition est toujours reprise. Les DPE remplacés sont masqués des listes par défaut.
+- **Énergie et travaux** sur la fiche : coût annuel estimé, énergie et type de chauffage, isolation (murs, fenêtres, toiture, plancher). Les passoires (F, G) portent un bandeau avec le calendrier d'interdiction de location de la loi Climat. Un chauffage électrique calculé avec un ancien coefficient (2,3 ou 1,9, contre 1,7 en 2027) est signalé : son étiquette peut être meilleure aujourd'hui.
+- **DPE « via l'immeuble »** : les DPE d'appartement déduits de celui de l'immeuble, sans visite du logement, sont signalés et peuvent être masqués. Un filtre par énergie de chauffage complète la liste, la carte et l'export.
 - **Liens utiles** sur la fiche : DPE officiel (observatoire ADEME), plan, cadastre (cartes.gouv.fr), bâtiment (RNB), risques (Géorisques). Ce sont de simples liens : aucune adresse n'y figure.
 
 ## Pile technique
@@ -67,6 +69,8 @@ npm run db:generate  # après une modification de src/db/schema.ts : crée la mi
 
 - **Fraîcheur** : l'API ADEME est mise à jour une fois par semaine. Un DPE apparaît donc 1 à 8 jours après son dépôt.
 - **Adresses** : environ 14 % des DPE existants ont une adresse peu fiable (score BAN < 0,5). Le champ « étage » vaut souvent 0 par défaut : l'app ne l'affiche que s'il est renseigné. Le complément d'adresse est une saisie libre du diagnostiqueur.
+- **Estimations** : le coût annuel et l'isolation sont ceux, conventionnels, du DPE, pas la consommation réelle des occupants.
+- **Nouveaux champs** : quand on ajoute des champs ADEME, `CHAMPS_ADEME_VERSION` (dans `src/lib/sync.ts`) est incrémenté et la synchro relit d'elle-même, par lots de 100, les DPE déjà en base. Ni leur suivi ni leur date de mise à jour ne changent.
 - **Pas de propriétaire** : les données ouvertes ne contiennent ni nom ni coordonnées.
 - **RGPD** : une adresse précise (étage, porte) permet d'identifier l'occupant. Toute prospection doit l'informer et respecter son droit d'opposition (statut « Opposition »). À valider avec votre DPO avant la mise en production.
 
@@ -79,11 +83,13 @@ src/
   lib/ademe.ts           clients HTTP : API DPE (pagination, nouveaux essais) et géocodage des villes
   lib/sync.ts            synchronisation : version des jeux, repères par zone, budget de temps, verrou
   lib/logements-query.ts filtres de la liste (partagés avec l'export CSV)
+  lib/dpe-regles.ts      règles métier : loi Climat, coefficient de l'électricité, méthode du DPE
   lib/session.ts, dal.ts sessions et contrôle d'accès
   app/actions/*          server actions (suivi, zones, synchro, équipe, connexion)
   app/(app)/*            pages protégées : logements, fiche, zones, synchro, équipe
   app/api/cron/sync      route appelée par Vercel Cron
   app/api/export         export CSV
 drizzle/                 migrations SQL générées
-tests/                   tests de la synchro, des filtres, des statuts et des liens
+tests/                   tests de la synchro, du rattrapage, des filtres, des règles métier et des liens
+RELEASE_NOTES.md         ce qui change pour l'équipe, lot par lot
 ```

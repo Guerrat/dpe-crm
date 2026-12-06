@@ -32,6 +32,7 @@ import {
   baseParams,
   datasetUpdatedAt,
   iterLines,
+  paramsNumeros,
   paramsRayon,
   paramsRepli,
 } from "./ademe";
@@ -39,6 +40,14 @@ import { getSettings, type SyncSettings } from "./settings";
 import { STATUT_LABEL } from "./labels";
 
 export const DEFAULT_LOOKBACK_DAYS = 14;
+
+/**
+ * Version des champs ADEME lus (colonne `champs_ademe`). À incrémenter quand on ajoute des champs :
+ * le rattrapage relit alors les DPE déjà en base, sans toucher à `updated_at` ni au suivi.
+ */
+export const CHAMPS_ADEME_VERSION = 2;
+/** Numéros relus par requête de rattrapage (l'URL reste courte). */
+export const LOT_RATTRAPAGE = 100;
 
 export interface SyncOptions extends HttpOptions {
   force?: boolean;
@@ -55,6 +64,8 @@ export interface SyncResult {
   modifies: number;
   jeuxTraites: Jeu[];
   erreurs: string[];
+  /** DPE déjà en base complétés avec les nouveaux champs ADEME. */
+  completes: number;
 }
 
 class BudgetEpuise extends Error {}
@@ -73,6 +84,22 @@ function codePostal(row: AdemeRow): string | null {
   if (row.code_postal_ban) return String(row.code_postal_ban);
   const brut = row.code_postal_brut;
   return brut === null || brut === undefined || brut === "" ? null : String(brut).padStart(5, "0");
+}
+
+const QUALITES = ["insuffisante", "moyenne", "bonne", "très bonne"];
+
+/** Toiture : comble perdu, comble aménagé ou toit-terrasse. On garde la moins bonne des trois. */
+function isolationToiture(row: AdemeRow): string | null {
+  const valeurs = [
+    row.qualite_isolation_plancher_haut_comble_perdu,
+    row.qualite_isolation_plancher_haut_comble_amenage,
+    row.qualite_isolation_plancher_haut_toit_terrasse,
+  ]
+    .map(str)
+    .filter((v): v is string => v !== null);
+  if (valeurs.length === 0) return null;
+  const rang = (v: string) => (QUALITES.indexOf(v) === -1 ? QUALITES.length : QUALITES.indexOf(v));
+  return valeurs.sort((a, b) => rang(a) - rang(b))[0];
 }
 
 /** Transforme une ligne ADEME en ligne de la table logements (voir la spec). */
@@ -117,6 +144,24 @@ export function normaliser(row: AdemeRow, jeu: Jeu, localisation: "rayon" | "cod
     lat,
     lon,
     localisation,
+    ...enrichissement(row),
+  };
+}
+
+/** Champs du lot 2, seuls écrits par le rattrapage. */
+function enrichissement(row: AdemeRow) {
+  return {
+    methodeDpe: str(row.methode_application_dpe),
+    dpeImmeuble: str(row.numero_dpe_immeuble_associe),
+    coutAnnuelEur: num(row.cout_total_5_usages),
+    energieChauffage: str(row.type_energie_principale_chauffage),
+    installationChauffage: str(row.type_installation_chauffage),
+    isolationEnveloppe: str(row.qualite_isolation_enveloppe),
+    isolationMurs: str(row.qualite_isolation_murs),
+    isolationMenuiseries: str(row.qualite_isolation_menuiseries),
+    isolationPlancherBas: str(row.qualite_isolation_plancher_bas),
+    isolationToiture: isolationToiture(row),
+    champsAdeme: CHAMPS_ADEME_VERSION,
   };
 }
 
@@ -242,7 +287,7 @@ async function syncZone(
   const depuis = rep ? addDays(rep.repere, -1) : addDays(isoDate(today), -DEFAULT_LOOKBACK_DAYS);
   let maxReception = rep?.repere ?? depuis;
 
-  const base = baseParams(depuis, settings.typesBatiment, settings.etiquettesDpe);
+  const base = baseParams(jeu, depuis, settings.typesBatiment, settings.etiquettesDpe);
   const requetes: ["rayon" | "code_postal", Record<string, string | number>][] = [
     ["rayon", paramsRayon(base, zone.lon, zone.lat, zone.rayonKm)],
   ];
@@ -271,6 +316,75 @@ async function syncZone(
     .onConflictDoUpdate({ target: [reperes.jeu, reperes.zoneId], set: { repere: maxReception } });
 }
 
+/**
+ * Rattrapage : relit à l'ADEME, par lots de numéros, les DPE en base lus avec une version
+ * plus ancienne des champs, et n'écrit que les champs d'enrichissement.
+ * Ne touche ni à `updated_at` (sinon tous ces DPE passeraient « nouveaux du jour »), ni au suivi.
+ * Un DPE que l'ADEME ne renvoie plus est marqué à jour quand même, pour ne pas le redemander sans fin.
+ */
+export async function completerChamps(
+  db: Db,
+  opts: SyncOptions = {},
+  // Compteur tenu à jour lot par lot : il reste juste si le budget de temps coupe en route.
+  compteur: { completes: number } = { completes: 0 },
+): Promise<number> {
+  for (const jeu of Object.keys(JEUX) as Jeu[]) {
+    for (;;) {
+      if (opts.deadline && Date.now() > opts.deadline) throw new BudgetEpuise();
+      const lot = await db
+        .select({ numero: logements.numeroDpe })
+        .from(logements)
+        .where(and(eq(logements.jeu, jeu), lt(logements.champsAdeme, CHAMPS_ADEME_VERSION)))
+        .orderBy(logements.numeroDpe)
+        .limit(LOT_RATTRAPAGE);
+      if (lot.length === 0) break;
+      const numeros = lot.map((l) => l.numero);
+
+      const lignes: ReturnType<typeof enrichissement>[] = [];
+      const vus: string[] = [];
+      for await (const page of iterLines(JEUX[jeu], paramsNumeros(jeu, numeros), opts)) {
+        for (const row of page) {
+          if (!numeros.includes(row.numero_dpe) || vus.includes(row.numero_dpe)) continue;
+          vus.push(row.numero_dpe);
+          lignes.push(enrichissement(row));
+        }
+      }
+
+      await db.transaction(async (tx) => {
+        if (lignes.length) {
+          const valeurs = sql.join(
+            lignes.map(
+              (e, i) => sql`(${vus[i]}, ${e.methodeDpe}, ${e.dpeImmeuble}, ${e.coutAnnuelEur}::double precision,
+                ${e.energieChauffage}, ${e.installationChauffage}, ${e.isolationEnveloppe}, ${e.isolationMurs},
+                ${e.isolationMenuiseries}, ${e.isolationPlancherBas}, ${e.isolationToiture})`,
+            ),
+            sql`, `,
+          );
+          await tx.execute(sql`
+            update logements as l set
+              methode_dpe = v.methode, dpe_immeuble = v.immeuble, cout_annuel_eur = v.cout,
+              energie_chauffage = v.energie, installation_chauffage = v.installation,
+              isolation_enveloppe = v.enveloppe, isolation_murs = v.murs, isolation_menuiseries = v.menuiseries,
+              isolation_plancher_bas = v.plancher_bas, isolation_toiture = v.toiture,
+              champs_ademe = ${CHAMPS_ADEME_VERSION}
+            from (values ${valeurs}) as v(numero, methode, immeuble, cout, energie, installation,
+                                          enveloppe, murs, menuiseries, plancher_bas, toiture)
+            where l.numero_dpe = v.numero`);
+        }
+        const absents = numeros.filter((n) => !vus.includes(n));
+        if (absents.length) {
+          await tx
+            .update(logements)
+            .set({ champsAdeme: CHAMPS_ADEME_VERSION })
+            .where(inArray(logements.numeroDpe, absents));
+        }
+      });
+      compteur.completes += lignes.length;
+    }
+  }
+  return compteur.completes;
+}
+
 /** Prend le verrou de synchro pour 5 minutes. Renvoie false s'il est déjà pris. */
 async function prendreVerrou(db: Db): Promise<boolean> {
   await db.insert(verrous).values({ nom: "sync", jusquA: new Date(0) }).onConflictDoNothing();
@@ -287,7 +401,9 @@ async function libererVerrou(db: Db) {
 }
 
 export async function runSync(db: Db, opts: SyncOptions = {}): Promise<SyncResult> {
-  const result: SyncResult = { statut: "rien", nouveaux: 0, modifies: 0, jeuxTraites: [], erreurs: [] };
+  const result: SyncResult = {
+    statut: "rien", nouveaux: 0, modifies: 0, jeuxTraites: [], erreurs: [], completes: 0,
+  };
   if (!(await prendreVerrou(db))) {
     result.statut = "verrouille";
     return result;
@@ -350,6 +466,16 @@ export async function runSync(db: Db, opts: SyncOptions = {}): Promise<SyncResul
         throw err;
       }
     }
+    // Rattrapage des nouveaux champs sur les DPE déjà en base, avec le temps qui reste.
+    if (!partiel) {
+      try {
+        await completerChamps(db, opts, result);
+      } catch (err) {
+        if (err instanceof BudgetEpuise) partiel = true;
+        else if (err instanceof ApiError || err instanceof TransientError) result.erreurs.push(`Rattrapage : ${err.message}`);
+        else throw err;
+      }
+    }
     result.statut = result.erreurs.length
       ? "erreur"
       : partiel
@@ -369,7 +495,11 @@ export async function runSync(db: Db, opts: SyncOptions = {}): Promise<SyncResul
         nouveaux: result.nouveaux,
         modifies: result.modifies,
         message:
-          [partiel ? "Budget de temps atteint : reprise au prochain passage." : "", ...result.erreurs]
+          [
+            partiel ? "Budget de temps atteint : reprise au prochain passage." : "",
+            result.completes ? `${result.completes} DPE déjà en base complétés (coût, chauffage, isolation).` : "",
+            ...result.erreurs,
+          ]
             .filter(Boolean)
             .join(" ; ") || null,
       })

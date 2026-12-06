@@ -9,6 +9,7 @@ import { estNouveau, nonRemplace, ORDER, listSelect, parseFilters, whereFor } fr
 import { Etiquette, NewBadge, PageTitle, StatutBadge } from "@/components/ui";
 import { FiltresLogements, VueSwitch } from "@/components/filtres-logements";
 import { toQuery } from "@/lib/query-string";
+import { genreDpe } from "@/lib/dpe-regles";
 import { BulkDeleteForm } from "./bulk-delete-form";
 
 export const metadata: Metadata = { title: "Logements" };
@@ -207,6 +208,14 @@ export default async function LogementsPage({ searchParams }: PageProps<"/logeme
                         {r.remplacePar && (
                           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500" title={`Remplacé par le DPE ${r.remplacePar}`}>
                             Remplacé
+                          </span>
+                        )}
+                        {genreDpe(r.methodeDpe) === "genere_immeuble" && (
+                          <span
+                            className="rounded-full bg-[#e6eef7] px-2 py-0.5 text-[11px] font-bold text-[#2c4a6e]"
+                            title="DPE généré à partir de celui de l’immeuble : le logement n’a pas forcément été visité."
+                          >
+                            Via l’immeuble
                           </span>
                         )}
                       </span>

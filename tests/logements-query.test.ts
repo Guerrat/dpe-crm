@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
 import { createPgliteDb, type Db } from "@/db";
 import { logements } from "@/db/schema";
 import { listSelect, parseFilters, whereFor } from "@/lib/logements-query";
+import { METHODE_GENEREE_IMMEUBLE } from "@/lib/dpe-regles";
 
 describe("parseFilters", () => {
   it("lit les bornes de surface, avec virgule ou point décimal", () => {
@@ -14,6 +16,13 @@ describe("parseFilters", () => {
       expect(parseFilters({ surface_min: v }).surfaceMin).toBeNull();
     }
     expect(parseFilters({}).surfaceMax).toBeNull();
+  });
+
+  it("lit le filtre d'énergie et ignore une valeur inconnue", () => {
+    expect(parseFilters({ energie: "fioul" }).energie).toBe("fioul");
+    expect(parseFilters({ energie: "nucleaire" }).energie).toBe("");
+    expect(parseFilters({ sans_immeuble: "1" }).sansImmeuble).toBe(true);
+    expect(parseFilters({}).sansImmeuble).toBe(false);
   });
 
   it("masque les DPE remplacés sauf demande explicite", () => {
@@ -47,6 +56,21 @@ describe("whereFor", () => {
 
   it("les affiche quand on coche « Inclure les DPE remplacés »", async () => {
     expect(await numeros({ remplaces: "1" })).toEqual(["A", "B", "C", "D", "E", "F"]);
+  });
+
+  it("filtre par famille d'énergie de chauffage", async () => {
+    await db.update(logements).set({ energieChauffage: "Bois – Granulés (pellets) ou briquettes" }).where(eq(logements.numeroDpe, "A"));
+    await db.update(logements).set({ energieChauffage: "GPL" }).where(eq(logements.numeroDpe, "B"));
+    await db.update(logements).set({ energieChauffage: "Électricité d'origine renouvelable utilisée dans le bâtiment" }).where(eq(logements.numeroDpe, "C"));
+    expect(await numeros({ energie: "bois" })).toEqual(["A"]);
+    expect(await numeros({ energie: "gaz" })).toEqual(["B"]);
+    expect(await numeros({ energie: "electricite" })).toEqual(["C"]);
+  });
+
+  it("masque les DPE générés depuis l'immeuble, en gardant ceux à la méthode encore inconnue", async () => {
+    await db.update(logements).set({ methodeDpe: METHODE_GENEREE_IMMEUBLE }).where(eq(logements.numeroDpe, "A"));
+    await db.update(logements).set({ methodeDpe: "dpe appartement individuel" }).where(eq(logements.numeroDpe, "B"));
+    expect(await numeros({ sans_immeuble: "1" })).toEqual(["B", "C", "D", "F"]);
   });
 
   it("filtre sur la surface, bornes incluses, sans les surfaces inconnues", async () => {

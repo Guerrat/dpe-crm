@@ -7,6 +7,13 @@ import { activites, logementZones, logements, users, zones } from "@/db/schema";
 import { requireUser } from "@/lib/dal";
 import { ACTIVITE_LABEL, dateFr, JEU_LABEL, RAPPEL_CONSENTEMENT_APPEL, STATUTS, TYPES_ACTIVITE } from "@/lib/labels";
 import { liensExternes } from "@/lib/liens-externes";
+import {
+  echeanceLocation,
+  etiquetteAReevaluer,
+  genreDpe,
+  GENRE_DPE_LABEL,
+  ISOLATION_COULEUR,
+} from "@/lib/dpe-regles";
 import { addActivite, updateSuivi } from "@/app/actions/logements";
 import { Etiquette, StatutBadge } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
@@ -48,6 +55,17 @@ export default async function LogementPage({ params }: PageProps<"/logements/[nu
   ]);
 
   const liens = liensExternes(l);
+  const location = echeanceLocation(l.etiquetteDpe, l.codePostal);
+  const reevaluer = etiquetteAReevaluer(l);
+  const genre = genreDpe(l.methodeDpe);
+  const isolation = [
+    ["Ensemble", l.isolationEnveloppe],
+    ["Murs", l.isolationMurs],
+    ["Fenêtres", l.isolationMenuiseries],
+    ["Toiture", l.isolationToiture],
+    ["Plancher bas", l.isolationPlancherBas],
+  ].filter((x): x is [string, string] => x[1] !== null);
+  const virgule = (n: number) => n.toLocaleString("fr-FR");
 
   return (
     <>
@@ -79,6 +97,17 @@ export default async function LogementPage({ params }: PageProps<"/logements/[nu
         </div>
         <StatutBadge statut={l.statut} />
       </div>
+
+      {location?.passoire && (
+        <p
+          className={`mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[22px] px-5 py-3 text-sm ${
+            location.enVigueur ? "bg-[#fde4e2] text-[#9b2c24]" : "bg-abricot text-[#7a4a00]"
+          }`}
+        >
+          <strong className="font-display text-base font-semibold">Passoire thermique</strong>
+          <span>{location.texte}</span>
+        </p>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="flex flex-col gap-4 lg:col-span-2">
@@ -168,80 +197,155 @@ export default async function LogementPage({ params }: PageProps<"/logements/[nu
           </section>
         </div>
 
-        {/* DPE */}
-        <aside className="card h-fit">
-          <h2 className="mb-3 text-sm font-semibold">Diagnostic</h2>
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
-            <Info label="N° DPE"><span className="font-mono text-xs">{l.numeroDpe}</span></Info>
-            <Info label="Logement">{JEU_LABEL[l.jeu]}</Info>
-            <Info label="Reçu le">{dateFr(l.dateReception)}</Info>
-            <Info label="Valide jusqu’au">{dateFr(l.dateFinValidite)}</Info>
-            <Info label="Type"><span className="capitalize">{l.type}</span></Info>
-            <Info label="Typologie">{l.typologie}</Info>
-            <Info label="Surface">{l.surfaceM2 ? `${l.surfaceM2.toLocaleString("fr-FR")} m²` : null}</Info>
-            <Info label="Construction">{l.anneeConstruction ?? l.periodeConstruction}</Info>
-            <Info label="Étiquette énergie"><Etiquette value={l.etiquetteDpe} /></Info>
-            <Info label="Étiquette climat"><Etiquette value={l.etiquetteGes} /></Info>
-            <Info label="Consommation">{l.consoKwhepM2An !== null ? `${l.consoKwhepM2An} kWhEP/m²/an` : null}</Info>
-            <Info label="Émissions">{l.gesKgco2M2An !== null ? `${l.gesKgco2M2An} kgCO₂/m²/an` : null}</Info>
-            <Info label="Code postal">{l.codePostal}</Info>
-            <Info label="Commune">{l.commune}</Info>
-            <Info label="Zones">
-              {rattachements.length
-                ? rattachements
-                    .map((z) => (z.distanceKm !== null ? `${z.nom} (${z.distanceKm.toLocaleString("fr-FR")} km)` : z.nom))
-                    .join(", ")
-                : null}
-            </Info>
-            <Info label="Fiabilité adresse">
-              {l.scoreBan !== null ? `${Math.round(l.scoreBan * 100)} %` : l.localisation === "code_postal" ? "Non géocodée" : null}
-            </Info>
-            {l.remplace && (
-              <Info label="Remplace le DPE">
-                {/* L'historique des échanges reste sur l'ancien DPE : on y renvoie s'il est en base. */}
-                {ancienEnBase ? (
-                  <Link href={`/logements/${l.remplace}`} className="font-mono text-xs text-sky-800 hover:underline">{l.remplace}</Link>
-                ) : (
-                  <span className="font-mono text-xs">{l.remplace}</span>
+        <div className="flex flex-col gap-4">
+          {/* Énergie et travaux (champs ADEME du lot 2) */}
+          <section className="card h-fit">
+            <h2 className="mb-3 text-sm font-semibold">Énergie et travaux</h2>
+            {l.champsAdeme < 2 ? (
+              <p className="text-sm text-slate-500">
+                Ces informations arrivent à la prochaine synchro : elle complète les DPE déjà enregistrés.
+              </p>
+            ) : (
+              <>
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+                  <Info label="Coût annuel estimé">
+                    {l.coutAnnuelEur !== null ? `≈ ${virgule(Math.round(l.coutAnnuelEur / 10) * 10)} €/an` : null}
+                  </Info>
+                  <Info label="Chauffage">
+                    {[l.energieChauffage, l.installationChauffage].filter(Boolean).join(" · ") || null}
+                  </Info>
+                  <Info label="Type de DPE">{genre ? GENRE_DPE_LABEL[genre] : null}</Info>
+                  {l.dpeImmeuble && (
+                    <Info label="DPE de l’immeuble">
+                      <a
+                        href={`https://observatoire-dpe-audit.ademe.fr/afficher-dpe/${encodeURIComponent(l.dpeImmeuble)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-mono text-xs text-sky-800 hover:underline"
+                      >
+                        {l.dpeImmeuble} ↗
+                      </a>
+                    </Info>
+                  )}
+                </dl>
+                {genre === "genere_immeuble" && (
+                  <p className="mt-3 rounded-[18px] bg-[#e6eef7] px-4 py-2.5 text-sm text-[#2c4a6e]">
+                    DPE déduit de celui de l’immeuble : le logement n’a pas forcément été visité. Ce n’est pas, à lui seul,
+                    un signe de mise en vente.
+                  </p>
                 )}
-              </Info>
-            )}
-            {l.remplacePar && (
-              <Info label="Remplacé par">
-                <Link href={`/logements/${l.remplacePar}`} className="font-mono text-xs text-sky-800 hover:underline">{l.remplacePar}</Link>
-              </Info>
-            )}
-            {l.idRnb && <Info label="Bâtiment RNB"><span className="font-mono text-xs">{l.idRnb}</span></Info>}
-          </dl>
 
-          <h2 className="mt-5 mb-2 text-sm font-semibold">Liens utiles</h2>
-          <ul className="flex flex-col gap-1.5">
-            {liens.map((lien) => (
-              <li key={lien.cle}>
-                <a
-                  href={lien.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center gap-3 rounded-[18px] px-3 py-2 transition hover:bg-slate-50"
-                >
-                  <span className="flex flex-col">
-                    <span className="text-sm font-bold text-slate-800">{lien.libelle}</span>
-                    <span className="text-xs text-slate-500">{lien.aide}</span>
-                  </span>
-                  <span aria-hidden="true" className="ml-auto text-sky-700">↗</span>
-                </a>
-              </li>
-            ))}
-          </ul>
+                {isolation.length > 0 && (
+                  <>
+                    <h3 className="mt-4 mb-2 text-xs text-slate-500">Isolation</h3>
+                    <ul className="flex flex-col gap-1.5">
+                      {isolation.map(([label, qualite]) => (
+                        <li key={label} className="flex items-center justify-between gap-3 text-sm">
+                          <span>{label}</span>
+                          <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${ISOLATION_COULEUR[qualite] ?? "bg-slate-100 text-slate-700"}`}>
+                            {qualite}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </>
+            )}
 
-          <p className="mt-4 border-t border-slate-100 pt-3 text-xs leading-relaxed text-slate-500">
-            Source : données ouvertes de l’ADEME ({l.jeu === "neuf" ? "DPE logements neufs" : "DPE logements existants"}).
-            <br />
-            Importé le {dateFr(l.firstSeenAt)}
-            {l.updatedAt.getTime() - l.firstSeenAt.getTime() > 60_000 && <> · données ADEME mises à jour le {dateFr(l.updatedAt)}</>}
-            {l.dateModification && <> · DPE modifié le {dateFr(l.dateModification)}</>}
-          </p>
-        </aside>
+            {location && !location.passoire && (
+              <p className="mt-4 text-sm text-slate-600">
+                <span className="font-bold text-slate-800">Location · </span>
+                {location.texte}
+              </p>
+            )}
+            {reevaluer && (
+              <p className="mt-3 rounded-[18px] bg-abricot px-4 py-2.5 text-sm text-[#7a4a00]">
+                <strong>Étiquette à réévaluer.</strong> Chauffage électrique : ce DPE a été calculé avec un coefficient de{" "}
+                {virgule(reevaluer.avant)} pour l’électricité, contre {virgule(reevaluer.maintenant)} aujourd’hui. Avec le calcul
+                actuel, l’étiquette peut être meilleure : à vérifier sur l’observatoire de l’ADEME ou par un nouveau DPE.
+              </p>
+            )}
+            <p className="mt-4 border-t border-slate-100 pt-3 text-xs leading-relaxed text-slate-500">
+              Coût et isolation : estimations conventionnelles du DPE, pas la consommation réelle des occupants.
+            </p>
+          </section>
+
+          {/* DPE */}
+          <aside className="card h-fit">
+            <h2 className="mb-3 text-sm font-semibold">Diagnostic</h2>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+              <Info label="N° DPE"><span className="font-mono text-xs">{l.numeroDpe}</span></Info>
+              <Info label="Logement">{JEU_LABEL[l.jeu]}</Info>
+              <Info label="Reçu le">{dateFr(l.dateReception)}</Info>
+              <Info label="Valide jusqu’au">{dateFr(l.dateFinValidite)}</Info>
+              <Info label="Type"><span className="capitalize">{l.type}</span></Info>
+              <Info label="Typologie">{l.typologie}</Info>
+              <Info label="Surface">{l.surfaceM2 ? `${l.surfaceM2.toLocaleString("fr-FR")} m²` : null}</Info>
+              <Info label="Construction">{l.anneeConstruction ?? l.periodeConstruction}</Info>
+              <Info label="Étiquette énergie"><Etiquette value={l.etiquetteDpe} /></Info>
+              <Info label="Étiquette climat"><Etiquette value={l.etiquetteGes} /></Info>
+              <Info label="Consommation">{l.consoKwhepM2An !== null ? `${l.consoKwhepM2An} kWhEP/m²/an` : null}</Info>
+              <Info label="Émissions">{l.gesKgco2M2An !== null ? `${l.gesKgco2M2An} kgCO₂/m²/an` : null}</Info>
+              <Info label="Code postal">{l.codePostal}</Info>
+              <Info label="Commune">{l.commune}</Info>
+              <Info label="Zones">
+                {rattachements.length
+                  ? rattachements
+                      .map((z) => (z.distanceKm !== null ? `${z.nom} (${z.distanceKm.toLocaleString("fr-FR")} km)` : z.nom))
+                      .join(", ")
+                  : null}
+              </Info>
+              <Info label="Fiabilité adresse">
+                {l.scoreBan !== null ? `${Math.round(l.scoreBan * 100)} %` : l.localisation === "code_postal" ? "Non géocodée" : null}
+              </Info>
+              {l.remplace && (
+                <Info label="Remplace le DPE">
+                  {/* L'historique des échanges reste sur l'ancien DPE : on y renvoie s'il est en base. */}
+                  {ancienEnBase ? (
+                    <Link href={`/logements/${l.remplace}`} className="font-mono text-xs text-sky-800 hover:underline">{l.remplace}</Link>
+                  ) : (
+                    <span className="font-mono text-xs">{l.remplace}</span>
+                  )}
+                </Info>
+              )}
+              {l.remplacePar && (
+                <Info label="Remplacé par">
+                  <Link href={`/logements/${l.remplacePar}`} className="font-mono text-xs text-sky-800 hover:underline">{l.remplacePar}</Link>
+                </Info>
+              )}
+              {l.idRnb && <Info label="Bâtiment RNB"><span className="font-mono text-xs">{l.idRnb}</span></Info>}
+            </dl>
+
+            <h2 className="mt-5 mb-2 text-sm font-semibold">Liens utiles</h2>
+            <ul className="flex flex-col gap-1.5">
+              {liens.map((lien) => (
+                <li key={lien.cle}>
+                  <a
+                    href={lien.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-3 rounded-[18px] px-3 py-2 transition hover:bg-slate-50"
+                  >
+                    <span className="flex flex-col">
+                      <span className="text-sm font-bold text-slate-800">{lien.libelle}</span>
+                      <span className="text-xs text-slate-500">{lien.aide}</span>
+                    </span>
+                    <span aria-hidden="true" className="ml-auto text-sky-700">↗</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+
+            <p className="mt-4 border-t border-slate-100 pt-3 text-xs leading-relaxed text-slate-500">
+              Source : données ouvertes de l’ADEME ({l.jeu === "neuf" ? "DPE logements neufs" : "DPE logements existants"}).
+              <br />
+              Importé le {dateFr(l.firstSeenAt)}
+              {l.updatedAt.getTime() - l.firstSeenAt.getTime() > 60_000 && <> · données ADEME mises à jour le {dateFr(l.updatedAt)}</>}
+              {l.dateModification && <> · DPE modifié le {dateFr(l.dateModification)}</>}
+            </p>
+          </aside>
+        </div>
       </div>
     </>
   );

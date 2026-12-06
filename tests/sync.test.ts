@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, lt } from "drizzle-orm";
 import { createPgliteDb, type Db } from "@/db";
 import { activites, jeuxState, logementZones, logements, reperes, syncRuns, users, zones } from "@/db/schema";
 import { saveSettings, DEFAULT_SETTINGS } from "@/lib/settings";
-import { normaliser, runSync } from "@/lib/sync";
+import { CHAMPS_ADEME_VERSION, LOT_RATTRAPAGE, normaliser, runSync } from "@/lib/sync";
 import { resoudreVille, VilleAmbigue, type Fetcher } from "@/lib/ademe";
 import { dpe, fakeFetch, fakeState, type FakeState } from "./fake-api";
 
@@ -237,6 +237,108 @@ describe("runSync", () => {
     api.rayon.dpe03existant = [dpe()];
     const [a, b] = await Promise.all([sync(), sync()]);
     expect([a.statut, b.statut].sort()).toEqual(["ok", "verrouille"]);
+  });
+});
+
+describe("Enrichissement ADEME (lot 2)", () => {
+  const enrichi = {
+    methode_application_dpe: "dpe appartement généré à partir des données DPE immeuble",
+    numero_dpe_immeuble_associe: "2669E0000000I",
+    cout_total_5_usages: 1834.6,
+    type_energie_principale_chauffage: "Électricité",
+    type_installation_chauffage: "individuel",
+    qualite_isolation_enveloppe: "moyenne",
+    qualite_isolation_murs: "insuffisante",
+    qualite_isolation_menuiseries: "bonne",
+    qualite_isolation_plancher_bas: "très bonne",
+    qualite_isolation_plancher_haut_comble_perdu: "bonne",
+    qualite_isolation_plancher_haut_toit_terrasse: "insuffisante",
+  };
+
+  it("normaliser lit les nouveaux champs ; la toiture garde la moins bonne isolation", () => {
+    const n = normaliser(dpe(enrichi), "existant", "rayon");
+    expect(n).toMatchObject({
+      methodeDpe: enrichi.methode_application_dpe,
+      dpeImmeuble: "2669E0000000I",
+      coutAnnuelEur: 1834.6,
+      energieChauffage: "Électricité",
+      installationChauffage: "individuel",
+      isolationEnveloppe: "moyenne",
+      isolationMurs: "insuffisante",
+      isolationMenuiseries: "bonne",
+      isolationPlancherBas: "très bonne",
+      isolationToiture: "insuffisante",
+      champsAdeme: CHAMPS_ADEME_VERSION,
+    });
+    expect(normaliser(dpe(), "existant", "rayon").isolationToiture).toBeNull();
+  });
+
+  it("ne demande au jeu « neuf » que les champs qui y existent", async () => {
+    await saveSettings(db, { ...DEFAULT_SETTINGS, jeux: ["existant", "neuf"] });
+    await addZone();
+    await sync();
+    const select = (dataset: string) =>
+      new URL(api.calls.find((c) => c.includes(`${dataset}/lines`))!).searchParams.get("select")!.split(",");
+    expect(select("dpe03existant")).toContain("qualite_isolation_plancher_haut_comble_perdu");
+    expect(select("dpe02neuf")).not.toContain("qualite_isolation_plancher_haut_comble_perdu");
+    expect(select("dpe02neuf")).toContain("cout_total_5_usages");
+  });
+
+  it("rattrapage : complète les DPE déjà en base sans toucher au suivi ni à la date de mise à jour", async () => {
+    const [moi] = await db.insert(users).values({ email: "a@b.c", nom: "Alice", passwordHash: "x" }).returning();
+    const hier = new Date("2026-11-30T10:00:00Z");
+    const ancien = dpe(enrichi);
+    // Ligne importée avant le lot 2 : champs_ademe vaut 1 par défaut.
+    await db.insert(logements).values({
+      numeroDpe: ancien.numero_dpe, jeu: "existant", etiquetteDpe: "D",
+      statut: "contacte", assigneA: moi.id, prochaineAction: "2026-12-10", updatedAt: hier,
+    });
+    // Et un DPE que l'ADEME ne renvoie plus.
+    await db.insert(logements).values({ numeroDpe: "2669E9999999Z", jeu: "existant" });
+    api.catalogue.dpe03existant = [ancien];
+
+    const res = await sync();
+
+    expect(res.completes).toBe(1);
+    const [l] = await db.select().from(logements).where(eq(logements.numeroDpe, ancien.numero_dpe));
+    expect(l).toMatchObject({
+      coutAnnuelEur: 1834.6, energieChauffage: "Électricité", isolationToiture: "insuffisante",
+      champsAdeme: CHAMPS_ADEME_VERSION, statut: "contacte", assigneA: moi.id, prochaineAction: "2026-12-10",
+    });
+    expect(l.updatedAt.toISOString()).toBe(hier.toISOString());
+    const [absent] = await db.select().from(logements).where(eq(logements.numeroDpe, "2669E9999999Z"));
+    expect(absent.champsAdeme).toBe(CHAMPS_ADEME_VERSION);
+    const [run] = await db.select().from(syncRuns);
+    expect(run.message).toContain("1 DPE déjà en base complétés");
+
+    // Plus rien à rattraper : aucune nouvelle requête par numéro.
+    api.calls = [];
+    expect((await sync()).completes).toBe(0);
+    expect(api.calls.filter((c) => c.includes("numero_dpe_in"))).toHaveLength(0);
+  });
+
+  it("rattrapage par lots, pour chaque jeu", async () => {
+    const lignes = Array.from({ length: LOT_RATTRAPAGE + 5 }, () => dpe(enrichi));
+    await db.insert(logements).values(lignes.map((r) => ({ numeroDpe: r.numero_dpe, jeu: "existant" })));
+    const neuf = dpe({ cout_total_5_usages: 420 });
+    await db.insert(logements).values({ numeroDpe: neuf.numero_dpe, jeu: "neuf" });
+    api.catalogue = { dpe03existant: lignes, dpe02neuf: [neuf] };
+
+    const res = await sync();
+
+    expect(res.completes).toBe(LOT_RATTRAPAGE + 6);
+    expect(api.calls.filter((c) => c.includes("dpe03existant/lines") && c.includes("numero_dpe_in"))).toHaveLength(2);
+    expect(api.calls.some((c) => c.includes("dpe02neuf/lines") && c.includes("numero_dpe_in"))).toBe(true);
+    const restants = await db.select().from(logements).where(lt(logements.champsAdeme, CHAMPS_ADEME_VERSION));
+    expect(restants).toHaveLength(0);
+  });
+
+  it("budget dépassé : le rattrapage s'arrête et reprendra au passage suivant", async () => {
+    await db.insert(logements).values({ numeroDpe: "2669E0000001A", jeu: "existant" });
+    const res = await sync({ deadline: Date.now() - 1 });
+    expect(res.statut).toBe("partiel");
+    const [l] = await db.select().from(logements);
+    expect(l.champsAdeme).toBe(1);
   });
 });
 
