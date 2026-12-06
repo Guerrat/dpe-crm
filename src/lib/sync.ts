@@ -8,9 +8,10 @@
  * - Budget de temps : on s'arrête proprement avant la limite des fonctions Vercel ;
  *   le passage suivant reprend (les repères des zones terminées sont enregistrés).
  */
-import { and, eq, getTableColumns, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, inArray, lt, or, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import {
+  activites,
   jeuxState,
   logementZones,
   logements,
@@ -35,6 +36,7 @@ import {
   paramsRepli,
 } from "./ademe";
 import { getSettings, type SyncSettings } from "./settings";
+import { STATUT_LABEL } from "./labels";
 
 export const DEFAULT_LOOKBACK_DAYS = 14;
 
@@ -132,6 +134,10 @@ const UPDATE_SET = Object.fromEntries([
   ["updatedAt", sql`now()`],
 ]);
 
+/** Suivi auquel l'équipe n'a pas encore touché (alias SQL `nouveau` ou `ancien`). */
+const SUIVI_VIERGE = (t: "nouveau" | "ancien") =>
+  sql.raw(`(${t}.statut = 'nouveau' and ${t}.assigne_a is null and ${t}.prochaine_action is null)`);
+
 /**
  * Écrit une page de DPE en deux requêtes groupées.
  * Renvoie le nombre de nouveaux et de modifiés.
@@ -170,14 +176,48 @@ async function ecrirePage(
         },
       });
 
-    // DPE remplacés : l'ancien pointe vers le nouveau.
-    for (const r of uniques) {
-      if (r.data.remplace) {
-        await tx
-          .update(logements)
-          .set({ remplacePar: r.data.numeroDpe })
-          .where(eq(logements.numeroDpe, r.data.remplace));
-      }
+    // DPE remplacés. On traite les couples dont l'un des deux est dans la page :
+    // l'ancien peut arriver avant le nouveau (synchro précédente) ou après (page suivante).
+    const numeros = uniques.map((r) => r.data.numeroDpe!);
+    const dansLaPage = or(inArray(sql`nouveau.numero_dpe`, numeros), inArray(sql`ancien.numero_dpe`, numeros));
+
+    // 1. L'ancien pointe vers le nouveau (il est masqué des listes par défaut).
+    await tx.execute(sql`
+      update logements as ancien set remplace_par = nouveau.numero_dpe
+      from logements as nouveau
+      where nouveau.remplace = ancien.numero_dpe
+        and ancien.remplace_par is distinct from nouveau.numero_dpe
+        and ${dansLaPage}`);
+
+    // 2. Le nouveau reprend le suivi de l'ancien (statut, assignation, relance) :
+    //    - si personne n'y a encore touché et que l'ancien était suivi ;
+    //    - même s'il est déjà suivi quand l'ancien est en opposition : le refus vaut pour la personne,
+    //      pas pour un numéro de DPE.
+    //    Une seule fois par DPE (la trace « reprise » en fait foi) : si l'équipe lève ensuite
+    //    l'opposition sur le nouveau DPE (nouvel occupant, par exemple), la synchro ne la remet pas.
+    const repris = await tx.execute<{ numero: string; ancien: string; statut: string }>(sql`
+      update logements as nouveau
+      set statut = ancien.statut, assigne_a = ancien.assigne_a, prochaine_action = ancien.prochaine_action
+      from logements as ancien
+      where nouveau.remplace = ancien.numero_dpe
+        and ${dansLaPage}
+        and not exists (
+          select 1 from activites a where a.numero_dpe = nouveau.numero_dpe and a.type = 'reprise'
+        )
+        and (
+          (${SUIVI_VIERGE("nouveau")} and not ${SUIVI_VIERGE("ancien")})
+          or (ancien.statut = 'opposition' and nouveau.statut <> 'opposition')
+        )
+      returning nouveau.numero_dpe as numero, ancien.numero_dpe as ancien, ancien.statut as statut`);
+    if (repris.rows.length) {
+      await tx.insert(activites).values(
+        repris.rows.map((r) => ({
+          numeroDpe: r.numero,
+          userId: null,
+          type: "reprise",
+          contenu: `Suivi repris du DPE ${r.ancien}, que celui-ci remplace (statut « ${STATUT_LABEL[r.statut] ?? r.statut} »).`,
+        })),
+      );
     }
 
     const nouveaux = written.filter((w) => w.inserted).length;

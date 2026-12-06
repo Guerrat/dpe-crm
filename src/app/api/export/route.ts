@@ -23,6 +23,7 @@ const COLONNES: [string, (r: Awaited<ReturnType<typeof rowsFor>>[number]) => unk
   ["statut", (r) => STATUT_LABEL[r.statut] ?? r.statut],
   ["assigne_a", (r) => r.assigneNom],
   ["prochaine_relance", (r) => r.prochaineAction],
+  ["remplace_par", (r) => r.remplacePar],
   ["lat", (r) => r.lat],
   ["lon", (r) => r.lon],
 ];

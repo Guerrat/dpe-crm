@@ -23,7 +23,8 @@ export default async function ZonesPage() {
       rayonKm: zones.rayonKm,
       codesPostaux: zones.codesPostaux,
       actif: zones.actif,
-      nb: sql<number>`(select count(*)::int from logement_zones x where x.zone_id = ${zones.id})`,
+      // Même périmètre que la liste par défaut : sans les DPE remplacés par un plus récent.
+      nb: sql<number>`(select count(*)::int from logement_zones x join logements l on l.numero_dpe = x.numero_dpe where x.zone_id = ${zones.id} and l.remplace_par is null)`,
     })
     .from(zones)
     .orderBy(zones.nom);

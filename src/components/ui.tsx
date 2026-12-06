@@ -31,7 +31,12 @@ const STATUT_COULEUR: Record<string, string> = {
   contacte: "bg-[#f0e6f4] text-[#5e3b72]",
   rdv: "bg-[#e1efe6] text-[#24573a]",
   interesse: "bg-[#dcf0e1] text-[#1f6337]",
+  estimation: "bg-[#fff1c9] text-[#6b4f00]",
+  // Mandat signé : seule pastille pleine, c'est la victoire de l'équipe.
+  mandat_signe: "bg-[#2f7a4c] text-white",
+  a_surveiller: "bg-[#e6eef7] text-[#2c4a6e]",
   pas_interesse: "bg-[#f1ebe6] text-[#6a5a4f]",
+  mandat_perdu: "bg-[#ece4df] text-[#5a4a40]",
   opposition: "bg-[#fde4e2] text-[#9b2c24]",
 };
 

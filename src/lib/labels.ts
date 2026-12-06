@@ -1,10 +1,19 @@
+/**
+ * Statuts commerciaux, dans l'ordre du parcours puis les sorties.
+ * Les valeurs sont stockées telles quelles en base (colonne texte, sans contrainte) :
+ * on peut en ajouter, mais ne jamais renommer une valeur existante sans migrer les données.
+ */
 export const STATUTS = [
   { value: "nouveau", label: "Nouveau" },
   { value: "a_contacter", label: "À contacter" },
   { value: "contacte", label: "Contacté" },
-  { value: "rdv", label: "Rendez-vous" },
   { value: "interesse", label: "Intéressé" },
+  { value: "rdv", label: "Rendez-vous" },
+  { value: "estimation", label: "Estimation proposée" },
+  { value: "mandat_signe", label: "Mandat signé" },
+  { value: "a_surveiller", label: "À surveiller" },
   { value: "pas_interesse", label: "Pas intéressé" },
+  { value: "mandat_perdu", label: "Mandat perdu" },
   { value: "opposition", label: "Opposition" },
 ] as const;
 export type Statut = (typeof STATUTS)[number]["value"];
@@ -22,7 +31,12 @@ export const ACTIVITE_LABEL: Record<string, string> = {
   ...Object.fromEntries(TYPES_ACTIVITE.map((t) => [t.value, t.label])),
   statut: "Statut",
   assignation: "Assignation",
+  reprise: "Reprise du suivi",
 };
+
+/** Rappel affiché quand on enregistre un appel (loi du 30 juin 2025, en vigueur le 11 août 2026). */
+export const RAPPEL_CONSENTEMENT_APPEL =
+  "Depuis le 11 août 2026, un particulier ne peut être démarché par téléphone qu’avec son consentement préalable, sauf exceptions prévues par la loi. Notez comment il a été recueilli.";
 
 export const JEU_LABEL: Record<string, string> = { existant: "Existant", neuf: "Neuf" };
 

@@ -18,8 +18,19 @@ export interface PointDpe {
   nouveau: boolean;
 }
 
-const BORDEAUX: [number, number] = [44.8378, -0.5792];
-const ZOOM_INITIAL = 12;
+export interface ZoneCarte {
+  id: number;
+  nom: string;
+  lat: number;
+  lon: number;
+  rayonKm: number;
+}
+
+/** Sans zone : la France métropolitaine entière. */
+const FRANCE: [number, number] = [46.6, 2.4];
+const ZOOM_FRANCE = 6;
+/** Terracotta du thème Foyer (sky-600 redéfini dans globals.css). */
+const COULEUR_ZONE = "#c2583a";
 
 /** Couleurs officielles de l'étiquette énergie (fond, texte). */
 const COULEURS: Record<string, [string, string]> = {
@@ -53,11 +64,12 @@ function popupHtml(p: PointDpe): string {
     </div>`;
 }
 
-export function CarteDpe({ points }: { points: PointDpe[] }) {
+export function CarteDpe({ points, zones }: { points: PointDpe[]; zones: ZoneCarte[] }) {
   const conteneur = useRef<HTMLDivElement>(null);
   const carte = useRef<Leaflet.Map | null>(null);
   const groupe = useRef<ClusterGroup | null>(null);
   const lib = useRef<typeof Leaflet | null>(null);
+  const cercles = useRef<Leaflet.LayerGroup | null>(null);
   // Pins « nouveaux », pour afficher NEW aussi sur les regroupements qui en contiennent.
   const nouveaux = useRef(new WeakSet<Leaflet.Marker>());
   const [pret, setPret] = useState(false);
@@ -70,7 +82,7 @@ export function CarteDpe({ points }: { points: PointDpe[] }) {
       const { MarkerClusterGroup } = await import("leaflet.markercluster");
       if (annule || !conteneur.current || carte.current) return;
 
-      const map = L.map(conteneur.current, { center: BORDEAUX, zoom: ZOOM_INITIAL });
+      const map = L.map(conteneur.current, { center: FRANCE, zoom: ZOOM_FRANCE });
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
@@ -100,6 +112,7 @@ export function CarteDpe({ points }: { points: PointDpe[] }) {
       lib.current = L;
       carte.current = map;
       groupe.current = cluster;
+      cercles.current = L.layerGroup().addTo(map);
       setPret(true);
     })();
     return () => {
@@ -107,8 +120,31 @@ export function CarteDpe({ points }: { points: PointDpe[] }) {
       carte.current?.remove();
       carte.current = null;
       groupe.current = null;
+      cercles.current = null;
     };
   }, []);
+
+  // Cercles des zones, et cadrage sur celles-ci (à l'ouverture et quand le filtre de zone change).
+  const cleZones = zones.map((z) => `${z.id}:${z.lat}:${z.lon}:${z.rayonKm}`).join("|");
+  useEffect(() => {
+    const L = lib.current;
+    const calque = cercles.current;
+    if (!pret || !L || !calque) return;
+    calque.clearLayers();
+    for (const z of zones) {
+      L.circle([z.lat, z.lon], {
+        radius: z.rayonKm * 1000,
+        color: COULEUR_ZONE,
+        weight: 2,
+        dashArray: "6 8",
+        fillColor: COULEUR_ZONE,
+        fillOpacity: 0.04,
+        interactive: false,
+      }).addTo(calque);
+    }
+    cadrerSurZones();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- cleZones résume `zones`.
+  }, [cleZones, pret]);
 
   // (Re)place les pins à chaque changement de filtres.
   useEffect(() => {
@@ -150,7 +186,23 @@ export function CarteDpe({ points }: { points: PointDpe[] }) {
     const b = groupe.current?.getBounds();
     if (b?.isValid()) carte.current?.fitBounds(b, { padding: [30, 30] });
   };
-  const bordeaux = () => carte.current?.setView(BORDEAUX, ZOOM_INITIAL);
+  function cadrerSurZones() {
+    const L = lib.current;
+    const map = carte.current;
+    if (!L || !map) return;
+    if (zones.length === 0) {
+      map.setView(FRANCE, ZOOM_FRANCE);
+      return;
+    }
+    // Rectangle englobant les cercles, calculé à la main : un cercle hors calque n'a pas de limites.
+    const bornes = L.latLngBounds([]);
+    for (const z of zones) {
+      const dLat = z.rayonKm / 111.32;
+      const dLon = z.rayonKm / (111.32 * Math.cos((z.lat * Math.PI) / 180));
+      bornes.extend([z.lat - dLat, z.lon - dLon]).extend([z.lat + dLat, z.lon + dLon]);
+    }
+    map.fitBounds(bornes, { padding: [20, 20] });
+  }
 
   return (
     // `isolate` : les z-index élevés de Leaflet restent confinés à la carte (sinon elle passe devant l'en-tête collant).
@@ -158,7 +210,9 @@ export function CarteDpe({ points }: { points: PointDpe[] }) {
       <div ref={conteneur} className="h-[70vh] min-h-[420px] w-full" aria-label="Carte des logements" />
       <div className="absolute top-3 right-3 z-[1000] flex flex-col items-end gap-2">
         <div className="flex gap-2">
-          <button type="button" onClick={bordeaux} className="btn shadow">Bordeaux</button>
+          <button type="button" onClick={cadrerSurZones} className="btn shadow" disabled={zones.length === 0}>
+            {zones.length === 1 ? zones[0].nom : "Mes zones"}
+          </button>
           <button type="button" onClick={voirTout} className="btn shadow" disabled={points.length === 0}>
             Voir tous les résultats
           </button>

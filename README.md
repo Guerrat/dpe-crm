@@ -15,7 +15,10 @@ Application de suivi des logements (appartements et maisons) qui viennent de fai
   - le suivi : statut, assignation, date de relance ;
   - l'historique des actions : notes, appels, courriers, visites, e-mails, et les changements de statut et d'assignation, enregistrés automatiquement.
 - **Équipe** : des comptes par e-mail et mot de passe, avec deux rôles. Un administrateur gère les zones, la synchro et l'équipe ; un membre fait le suivi.
+- **Statuts commerciaux**, du premier contact au mandat : nouveau, à contacter, contacté, intéressé, rendez-vous, estimation proposée, mandat signé, à surveiller, pas intéressé, mandat perdu, opposition.
 - Le statut **Opposition** masque le logement des listes par défaut. Il sert aux personnes qui ne veulent pas être contactées.
+- **DPE refaits** : quand l'ADEME publie un DPE qui en remplace un autre, le nouveau reprend le suivi de l'ancien (statut, assignation, relance), une seule fois et avec une trace dans l'historique. Une opposition est toujours reprise. Les DPE remplacés sont masqués des listes par défaut.
+- **Liens utiles** sur la fiche : DPE officiel (observatoire ADEME), plan, cadastre (cartes.gouv.fr), bâtiment (RNB), risques (Géorisques). Ce sont de simples liens : aucune adresse n'y figure.
 
 ## Pile technique
 
@@ -36,7 +39,7 @@ Ouvrir http://localhost:3000. Au premier lancement, la page `/setup` crée le co
 Autres commandes :
 
 ```bash
-npm test             # tests de la synchro (API ADEME simulée, base PGlite en mémoire)
+npm test             # tests (API ADEME simulée, base PGlite en mémoire)
 npm run lint
 npm run typecheck
 npm run db:generate  # après une modification de src/db/schema.ts : crée la migration SQL dans drizzle/
@@ -82,5 +85,5 @@ src/
   app/api/cron/sync      route appelée par Vercel Cron
   app/api/export         export CSV
 drizzle/                 migrations SQL générées
-tests/                   tests de la synchro
+tests/                   tests de la synchro, des filtres, des statuts et des liens
 ```

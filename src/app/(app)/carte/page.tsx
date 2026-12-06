@@ -23,7 +23,7 @@ export default async function CartePage({ searchParams }: PageProps<"/carte">) {
   const where = whereFor(f, user.id);
   const avecCoords = and(where, isNotNull(logements.lat), isNotNull(logements.lon));
 
-  const [rows, [{ total }], [{ sansCoords }], zonesList, membres] = await Promise.all([
+  const [rows, [{ total }], [{ sansCoords }], zonesList, membres, zonesActives] = await Promise.all([
     db
       .select({
         numero: logements.numeroDpe,
@@ -48,7 +48,14 @@ export default async function CartePage({ searchParams }: PageProps<"/carte">) {
     db.select({ sansCoords: count() }).from(logements).where(and(where, isNull(logements.lat))),
     db.select({ id: zones.id, nom: zones.nom }).from(zones).orderBy(zones.nom),
     db.select({ id: users.id, nom: users.nom }).from(users).where(eq(users.actif, true)).orderBy(users.nom),
+    db
+      .select({ id: zones.id, nom: zones.nom, lat: zones.lat, lon: zones.lon, rayonKm: zones.rayonKm })
+      .from(zones)
+      .where(eq(zones.actif, true))
+      .orderBy(zones.nom),
   ]);
+  // Filtre sur une zone : la carte s'ouvre sur celle-ci ; sinon sur toutes les zones actives.
+  const zonesCarte = /^\d+$/.test(f.zone) ? zonesActives.filter((z) => z.id === Number(f.zone)) : zonesActives;
 
   const majuscule = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   const points: PointDpe[] = rows.map((r) => ({
@@ -87,7 +94,7 @@ export default async function CartePage({ searchParams }: PageProps<"/carte">) {
         <VueSwitch current="carte" sp={sp} />
       </div>
       <FiltresLogements f={f} zones={zonesList} membres={membres} basePath="/carte" />
-      <CarteDpe points={points} />
+      <CarteDpe points={points} zones={zonesCarte} />
     </>
   );
 }

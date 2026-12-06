@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, ilike, inArray, isNotNull, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@/db";
 import { logements, users } from "@/db/schema";
 import { isStatut, todayIso } from "./labels";
@@ -23,10 +23,24 @@ export interface Filters {
   opposition: boolean;
   /** Seulement les DPE créés ou mis à jour aujourd'hui. */
   nouveau: boolean;
+  /** Inclure les DPE remplacés par un plus récent (masqués par défaut). */
+  remplaces: boolean;
+  /** Surface habitable en m² (null = pas de borne). */
+  surfaceMin: number | null;
+  surfaceMax: number | null;
 }
+
+/** Logement à jour : pas remplacé par un DPE plus récent. */
+export const nonRemplace = isNull(logements.remplacePar);
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 const all = (v: string | string[] | undefined) => (Array.isArray(v) ? v : v ? [v] : []);
+/** "45", "45,5" ou "45.5" → 45,5 ; vide, négatif ou illisible → null. */
+const surface = (v: string | string[] | undefined) => {
+  const s = first(v).trim().replace(",", ".");
+  if (!/^\d+(\.\d+)?$/.test(s)) return null;
+  return Number(s);
+};
 
 export function parseFilters(sp: SearchParams): Filters {
   return {
@@ -41,6 +55,9 @@ export function parseFilters(sp: SearchParams): Filters {
     relance: first(sp.relance) === "1",
     opposition: first(sp.opposition) === "1",
     nouveau: first(sp.nouveau) === "1",
+    remplaces: first(sp.remplaces) === "1",
+    surfaceMin: surface(sp.surface_min),
+    surfaceMax: surface(sp.surface_max),
   };
 }
 
@@ -77,6 +94,9 @@ export function whereFor(f: Filters, userId: number): SQL | undefined {
   if (f.depuis) c.push(sql`${logements.dateReception} >= ${f.depuis}`);
   if (f.nouveau) c.push(estNouveau);
   if (f.relance) c.push(and(isNotNull(logements.prochaineAction), lte(logements.prochaineAction, todayIso())));
+  if (f.surfaceMin !== null) c.push(gte(logements.surfaceM2, f.surfaceMin));
+  if (f.surfaceMax !== null) c.push(lte(logements.surfaceM2, f.surfaceMax));
+  if (!f.remplaces) c.push(nonRemplace);
   return and(...c);
 }
 
@@ -98,6 +118,7 @@ export function listSelect(db: Db) {
       codePostal: logements.codePostal,
       commune: logements.commune,
       statut: logements.statut,
+      remplacePar: logements.remplacePar,
       prochaineAction: logements.prochaineAction,
       lat: logements.lat,
       lon: logements.lon,

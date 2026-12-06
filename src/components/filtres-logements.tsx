@@ -5,6 +5,9 @@ import { ETIQUETTES, TYPES_BATIMENT } from "@/lib/settings";
 import { toQuery, type SearchParamsRecord } from "@/lib/query-string";
 import { Etiquette } from "@/components/ui";
 
+/** 60.5 → "60,5" : on réaffiche la saisie comme un utilisateur français l'écrirait. */
+const nombreFr = (n: number | null) => (n === null ? "" : String(n).replace(".", ","));
+
 /**
  * Filtres partagés par la liste et la carte des logements.
  * Formulaire GET : l'URL garde les filtres, on peut la partager ou passer d'une vue à l'autre.
@@ -81,6 +84,28 @@ export function FiltresLogements({
         DPE reçu depuis
         <input type="date" name="depuis" defaultValue={f.depuis} className="input" />
       </label>
+      <fieldset className="label">
+        <legend className="mb-1.5">Surface (m²)</legend>
+        <div className="flex items-center gap-1.5">
+          <input
+            name="surface_min"
+            defaultValue={nombreFr(f.surfaceMin)}
+            inputMode="decimal"
+            placeholder="min"
+            aria-label="Surface minimale en m²"
+            className="input px-3 text-center"
+          />
+          <span aria-hidden="true" className="text-slate-400">–</span>
+          <input
+            name="surface_max"
+            defaultValue={nombreFr(f.surfaceMax)}
+            inputMode="decimal"
+            placeholder="max"
+            aria-label="Surface maximale en m²"
+            className="input px-3 text-center"
+          />
+        </div>
+      </fieldset>
       <fieldset className="label col-span-2">
         <legend className="mb-1">Étiquette DPE</legend>
         <div className="flex flex-wrap gap-2">
@@ -92,11 +117,17 @@ export function FiltresLogements({
           ))}
         </div>
       </fieldset>
-      <label className="flex items-end gap-2 pb-1.5 text-sm text-slate-600">
-        <input type="checkbox" name="opposition" value="1" defaultChecked={f.opposition} />
-        Inclure les oppositions
-      </label>
-      <div className="col-span-2 flex flex-wrap items-end justify-end gap-2 md:col-span-3 lg:col-span-3">
+      <div className="flex flex-col justify-end gap-1.5 pb-1 text-sm text-slate-600">
+        <label className="flex items-center gap-2">
+          <input type="checkbox" name="opposition" value="1" defaultChecked={f.opposition} />
+          Inclure les oppositions
+        </label>
+        <label className="flex items-center gap-2" title="Un DPE refait remplace l’ancien : seul le plus récent est affiché par défaut.">
+          <input type="checkbox" name="remplaces" value="1" defaultChecked={f.remplaces} />
+          Inclure les DPE remplacés
+        </label>
+      </div>
+      <div className="col-span-full flex flex-wrap items-end justify-end gap-2">
         <Link href={f.relance ? `${basePath}?relance=1` : f.nouveau ? `${basePath}?nouveau=1` : basePath} className="btn">Réinitialiser</Link>
         {actions}
         <button type="submit" className="btn-primary">Filtrer</button>

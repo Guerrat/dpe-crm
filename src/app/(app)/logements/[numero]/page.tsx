@@ -5,7 +5,8 @@ import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { activites, logementZones, logements, users, zones } from "@/db/schema";
 import { requireUser } from "@/lib/dal";
-import { ACTIVITE_LABEL, dateFr, JEU_LABEL, STATUTS, TYPES_ACTIVITE } from "@/lib/labels";
+import { ACTIVITE_LABEL, dateFr, JEU_LABEL, RAPPEL_CONSENTEMENT_APPEL, STATUTS, TYPES_ACTIVITE } from "@/lib/labels";
+import { liensExternes } from "@/lib/liens-externes";
 import { addActivite, updateSuivi } from "@/app/actions/logements";
 import { Etiquette, StatutBadge } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
@@ -28,7 +29,7 @@ export default async function LogementPage({ params }: PageProps<"/logements/[nu
   const [l] = await db.select().from(logements).where(eq(logements.numeroDpe, numero));
   if (!l) notFound();
 
-  const [historique, rattachements, membres] = await Promise.all([
+  const [historique, rattachements, membres, [ancienEnBase]] = await Promise.all([
     db
       .select({ id: activites.id, type: activites.type, contenu: activites.contenu, createdAt: activites.createdAt, auteur: users.nom })
       .from(activites)
@@ -41,16 +42,25 @@ export default async function LogementPage({ params }: PageProps<"/logements/[nu
       .innerJoin(zones, eq(zones.id, logementZones.zoneId))
       .where(eq(logementZones.numeroDpe, numero)),
     db.select({ id: users.id, nom: users.nom }).from(users).where(eq(users.actif, true)).orderBy(users.nom),
+    l.remplace
+      ? db.select({ numero: logements.numeroDpe }).from(logements).where(eq(logements.numeroDpe, l.remplace))
+      : Promise.resolve([]),
   ]);
 
-  const carte =
-    l.lat !== null && l.lon !== null
-      ? `https://www.openstreetmap.org/?mlat=${l.lat}&mlon=${l.lon}#map=19/${l.lat}/${l.lon}`
-      : null;
+  const liens = liensExternes(l);
 
   return (
     <>
       <Link href="/logements" className="text-sm text-sky-800 hover:underline">← Logements</Link>
+
+      {l.remplacePar && (
+        <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[22px] bg-abricot px-5 py-3 text-sm text-[#7a4a00]">
+          <span>Ce DPE a été refait depuis. Le suivi continue sur le plus récent.</span>
+          <Link href={`/logements/${l.remplacePar}`} className="font-bold underline-offset-2 hover:underline">
+            Ouvrir le DPE {l.remplacePar} →
+          </Link>
+        </p>
+      )}
 
       <div className="mt-2 mb-5 flex flex-wrap items-start gap-4">
         <Etiquette value={l.etiquetteDpe} size="lg" />
@@ -78,7 +88,7 @@ export default async function LogementPage({ params }: PageProps<"/logements/[nu
           <form
             key={`${l.statut}|${l.assigneA ?? ""}|${l.prochaineAction ?? ""}`}
             action={updateSuivi.bind(null, numero)}
-            className="card grid gap-3 sm:grid-cols-4"
+            className="card grid gap-3 sm:grid-cols-[1.35fr_1fr_1fr_auto]"
           >
             <h2 className="text-sm font-semibold sm:col-span-4">Suivi</h2>
             <label className="label">
@@ -113,16 +123,23 @@ export default async function LogementPage({ params }: PageProps<"/logements/[nu
           </form>
 
           {/* Nouvelle activité */}
-          <form action={addActivite.bind(null, numero)} className="card flex flex-col gap-3">
+          <form action={addActivite.bind(null, numero)} className="group card flex flex-col gap-3">
             <h2 className="text-sm font-semibold">Ajouter une action</h2>
             <div className="flex flex-col gap-3 sm:flex-row">
-              <select name="type" className="input sm:w-48" defaultValue="note">
+              <select name="type" className="input sm:w-48" defaultValue="note" aria-describedby="rappel-appel">
                 {TYPES_ACTIVITE.map((t) => (
                   <option key={t.value} value={t.value}>{t.label}</option>
                 ))}
               </select>
               <textarea name="contenu" required rows={2} placeholder="Ce qui a été fait, la réponse obtenue…" className="input flex-1" />
             </div>
+            {/* Visible seulement quand « Appel » est choisi : CSS pur, sans JavaScript. */}
+            <p
+              id="rappel-appel"
+              className="hidden rounded-[18px] bg-abricot px-4 py-2.5 text-sm text-[#7a4a00] group-has-[option[value=appel]:checked]:block"
+            >
+              <strong>Consentement.</strong> {RAPPEL_CONSENTEMENT_APPEL}
+            </p>
             <div className="flex justify-end">
               <SubmitButton pendingLabel="Ajout…">Ajouter</SubmitButton>
             </div>
@@ -179,18 +196,51 @@ export default async function LogementPage({ params }: PageProps<"/logements/[nu
             <Info label="Fiabilité adresse">
               {l.scoreBan !== null ? `${Math.round(l.scoreBan * 100)} %` : l.localisation === "code_postal" ? "Non géocodée" : null}
             </Info>
-            {l.remplace && <Info label="Remplace le DPE"><span className="font-mono text-xs">{l.remplace}</span></Info>}
+            {l.remplace && (
+              <Info label="Remplace le DPE">
+                {/* L'historique des échanges reste sur l'ancien DPE : on y renvoie s'il est en base. */}
+                {ancienEnBase ? (
+                  <Link href={`/logements/${l.remplace}`} className="font-mono text-xs text-sky-800 hover:underline">{l.remplace}</Link>
+                ) : (
+                  <span className="font-mono text-xs">{l.remplace}</span>
+                )}
+              </Info>
+            )}
             {l.remplacePar && (
               <Info label="Remplacé par">
                 <Link href={`/logements/${l.remplacePar}`} className="font-mono text-xs text-sky-800 hover:underline">{l.remplacePar}</Link>
               </Info>
             )}
+            {l.idRnb && <Info label="Bâtiment RNB"><span className="font-mono text-xs">{l.idRnb}</span></Info>}
           </dl>
-          {carte && (
-            <a href={carte} target="_blank" rel="noreferrer" className="btn mt-4 w-full">
-              Voir sur la carte
-            </a>
-          )}
+
+          <h2 className="mt-5 mb-2 text-sm font-semibold">Liens utiles</h2>
+          <ul className="flex flex-col gap-1.5">
+            {liens.map((lien) => (
+              <li key={lien.cle}>
+                <a
+                  href={lien.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-3 rounded-[18px] px-3 py-2 transition hover:bg-slate-50"
+                >
+                  <span className="flex flex-col">
+                    <span className="text-sm font-bold text-slate-800">{lien.libelle}</span>
+                    <span className="text-xs text-slate-500">{lien.aide}</span>
+                  </span>
+                  <span aria-hidden="true" className="ml-auto text-sky-700">↗</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+
+          <p className="mt-4 border-t border-slate-100 pt-3 text-xs leading-relaxed text-slate-500">
+            Source : données ouvertes de l’ADEME ({l.jeu === "neuf" ? "DPE logements neufs" : "DPE logements existants"}).
+            <br />
+            Importé le {dateFr(l.firstSeenAt)}
+            {l.updatedAt.getTime() - l.firstSeenAt.getTime() > 60_000 && <> · données ADEME mises à jour le {dateFr(l.updatedAt)}</>}
+            {l.dateModification && <> · DPE modifié le {dateFr(l.dateModification)}</>}
+          </p>
         </aside>
       </div>
     </>

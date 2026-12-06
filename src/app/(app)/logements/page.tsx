@@ -5,7 +5,7 @@ import { getDb } from "@/db";
 import { logements, syncRuns, users, zones } from "@/db/schema";
 import { requireUser } from "@/lib/dal";
 import { dateFr, JEU_LABEL, STATUTS, todayIso } from "@/lib/labels";
-import { estNouveau, ORDER, listSelect, parseFilters, whereFor } from "@/lib/logements-query";
+import { estNouveau, nonRemplace, ORDER, listSelect, parseFilters, whereFor } from "@/lib/logements-query";
 import { Etiquette, NewBadge, PageTitle, StatutBadge } from "@/components/ui";
 import { FiltresLogements, VueSwitch } from "@/components/filtres-logements";
 import { toQuery } from "@/lib/query-string";
@@ -36,14 +36,14 @@ export default async function LogementsPage({ searchParams }: PageProps<"/logeme
     await Promise.all([
       db.select({ total: count() }).from(logements).where(where),
       listSelect(db).where(where).orderBy(...ORDER).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE),
-      db.select({ statut: logements.statut, n: count() }).from(logements).groupBy(logements.statut),
+      db.select({ statut: logements.statut, n: count() }).from(logements).where(nonRemplace).groupBy(logements.statut),
       db
         .select({ aRelancer: count() })
         .from(logements)
         .where(
-          and(isNotNull(logements.prochaineAction), lte(logements.prochaineAction, todayIso()), ne(logements.statut, "opposition")),
+          and(isNotNull(logements.prochaineAction), lte(logements.prochaineAction, todayIso()), ne(logements.statut, "opposition"), nonRemplace),
         ),
-      db.select({ nouveauxDuJour: count() }).from(logements).where(and(estNouveau, ne(logements.statut, "opposition"))),
+      db.select({ nouveauxDuJour: count() }).from(logements).where(and(estNouveau, ne(logements.statut, "opposition"), nonRemplace)),
       db.select({ id: zones.id, nom: zones.nom }).from(zones).orderBy(zones.nom),
       db.select({ id: users.id, nom: users.nom }).from(users).where(eq(users.actif, true)).orderBy(users.nom),
       db.select().from(syncRuns).where(ne(syncRuns.statut, "en_cours")).orderBy(desc(syncRuns.id)).limit(1),
@@ -204,6 +204,11 @@ export default async function LogementsPage({ searchParams }: PageProps<"/logeme
                           {r.adresse ?? "Adresse inconnue"}
                         </Link>
                         {r.nouveau && <NewBadge />}
+                        {r.remplacePar && (
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500" title={`Remplacé par le DPE ${r.remplacePar}`}>
+                            Remplacé
+                          </span>
+                        )}
                       </span>
                       {/* L'ADEME met souvent 0 par défaut dans l'étage : on ne l'affiche que s'il est renseigné (> 0). */}
                       {(r.complement || (r.etage ?? 0) > 0) && (
