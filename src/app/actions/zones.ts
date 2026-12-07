@@ -5,6 +5,7 @@ import { eq, not } from "drizzle-orm";
 import { getDb } from "@/db";
 import { zones } from "@/db/schema";
 import { requireAdmin } from "@/lib/dal";
+import { retirerZoneDesAcquereurs } from "@/lib/acquereurs";
 import { ApiError, resoudreVille, TransientError, VilleAmbigue, VilleInconnue } from "@/lib/ademe";
 
 export type ZoneFormState =
@@ -68,10 +69,17 @@ export async function toggleZone(id: number) {
   revalidatePath("/zones");
 }
 
-/** Les logements et leur suivi sont conservés ; seul le rattachement à la zone disparaît. */
+/**
+ * Les logements et leur suivi sont conservés ; seul le rattachement à la zone disparaît.
+ * La zone est aussi retirée des recherches d'acquéreurs.
+ */
 export async function deleteZone(id: number) {
   await requireAdmin();
   const db = await getDb();
-  await db.delete(zones).where(eq(zones.id, id));
+  await db.transaction(async (tx) => {
+    await tx.delete(zones).where(eq(zones.id, id));
+    await retirerZoneDesAcquereurs(tx, id);
+  });
   revalidatePath("/zones");
+  revalidatePath("/acquereurs");
 }

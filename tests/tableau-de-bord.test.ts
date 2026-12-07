@@ -60,7 +60,7 @@ beforeEach(async () => {
     { numeroDpe: "L3", userId: bruno, type: "statut", contenu: "Estimation proposée → Mandat signé", nouveauStatut: "mandat_signe", createdAt: le("2026-12-04") },
     // Ne compte pas comme une action : c'est une assignation.
     { numeroDpe: "L3", userId: bruno, type: "assignation", contenu: "Assigné à Bruno", createdAt: le("2026-12-04") },
-    // Sur un DPE remplacé : ignoré.
+    // Sur un DPE remplacé depuis (le propriétaire a refait son DPE) : le mandat reste compté.
     { numeroDpe: "L4", userId: alice, type: "statut", contenu: "Nouveau → Mandat signé", nouveauStatut: "mandat_signe", createdAt: le("2026-12-06") },
   ]);
 });
@@ -74,7 +74,7 @@ describe("tableauDeBord", () => {
       prioritaires: 2, // L1, et L2 (30 récent + 15 visite + 20 rendez-vous = 65)
       prioritairesNonContactes: 1, // L1 seulement : L2 est déjà en rendez-vous
       aRelancer: 1, // L1 (relance aujourd'hui)
-      mandats: 1, // L3 ; celui de L4 ne compte pas
+      mandats: 2, // L3, et L4 même si son DPE a été refait depuis
       nonAssignes: 1, // P1
     });
   });
@@ -85,14 +85,14 @@ describe("tableauDeBord", () => {
     expect(s.nouveau).toEqual({ statut: "nouveau", actuel: 2, periode: 0 });
     expect(s.rdv).toMatchObject({ actuel: 1, periode: 1 });
     expect(s.estimation).toMatchObject({ actuel: 0, periode: 0 }); // passage en septembre, hors période
-    expect(s.mandat_signe).toMatchObject({ actuel: 1, periode: 1 });
+    expect(s.mandat_signe).toMatchObject({ actuel: 1, periode: 2 }); // L4 remplacé : passage compté, pas l'état actuel
     expect(t.statuts).toHaveLength(11);
   });
 
   it("par membre actif : portefeuille, actions et résultats de la période", async () => {
     const t = await tableauDeBord(db, { aujourdHui: AUJ, jours: 30, zoneId: null });
     expect(t.membres).toEqual([
-      { id: alice, nom: "Alice", assignes: 2, actions: 2, rdv: 1, estimations: 0, mandats: 0, aRelancer: 1 },
+      { id: alice, nom: "Alice", assignes: 2, actions: 2, rdv: 1, estimations: 0, mandats: 1, aRelancer: 1 },
       // Le mandat signé sort du portefeuille « à prospecter ».
       { id: bruno, nom: "Bruno", assignes: 0, actions: 0, rdv: 0, estimations: 0, mandats: 1, aRelancer: 0 },
     ]);

@@ -55,6 +55,8 @@ export type Fetcher = typeof fetch;
 export interface HttpOptions {
   fetcher?: Fetcher;
   retryDelaysMs?: number[];
+  /** Délai maximal d'une réponse (30 s par défaut). */
+  timeoutMs?: number;
 }
 
 /** Erreur définitive (4xx) : inutile de réessayer. */
@@ -73,7 +75,7 @@ export async function getJson<T = unknown>(url: string, opts: HttpOptions = {}):
       const res = await fetcher(url, {
         headers: { Accept: "application/json", "User-Agent": "dpe-crm/1.0" },
         cache: "no-store",
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.timeout(opts.timeoutMs ?? 30_000),
       });
       if (res.ok) return (await res.json()) as T;
       const body = (await res.text()).slice(0, 300);

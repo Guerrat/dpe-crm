@@ -202,6 +202,14 @@ export async function acquereursPour(db: Db, b: BienMatching): Promise<Acquereur
     .sort((x, y) => y.pertinence - x.pertinence || x.nom.localeCompare(y.nom, "fr"));
 }
 
+/** Zone supprimée : on la retire des recherches, sinon ces acquéreurs ne trouveraient plus rien. */
+export async function retirerZoneDesAcquereurs(db: Pick<Db, "execute">, zoneId: number) {
+  await db.execute(sql`
+    update acquereurs set zone_ids = coalesce(
+      (select jsonb_agg(e) from jsonb_array_elements(zone_ids) e where e <> to_jsonb(${zoneId}::int)), '[]'::jsonb)
+    where zone_ids @> to_jsonb(array[${zoneId}::int])`);
+}
+
 // --- Formulaire -----------------------------------------------------------------------------
 
 export type DonneesAcquereur = Omit<Acquereur, "id" | "actif" | "createdAt" | "updatedAt">;

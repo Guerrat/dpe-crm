@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createPgliteDb, type Db } from "@/db";
 import { acquereurs, logementZones, logements, users, zones, type NewLogement } from "@/db/schema";
 import {
+  retirerZoneDesAcquereurs,
   acquereursPour,
   biensPour,
   champsBien,
@@ -178,6 +179,21 @@ describe("en base : biensPour et acquereursPour", () => {
       ["Durand", 70],
     ]);
     expect(r[1]).toMatchObject({ conseiller: "Alice", budgetMax: 450_000 });
+  });
+
+  it("zone supprimée : retirée des recherches, les autres zones et codes postaux restent", async () => {
+    const [{ id }] = await db
+      .insert(acquereurs)
+      .values({ nom: "Zones", zoneIds: [bordeaux, bouscat], codesPostaux: ["33200"] })
+      .returning({ id: acquereurs.id });
+    await retirerZoneDesAcquereurs(db, bouscat);
+    await retirerZoneDesAcquereurs(db, 999);
+    const tous = await db.select({ id: acquereurs.id, zoneIds: acquereurs.zoneIds }).from(acquereurs);
+    expect(tous.find((a) => a.id === id)!.zoneIds).toEqual([bordeaux]);
+    await retirerZoneDesAcquereurs(db, bordeaux);
+    const apres = await db.select({ id: acquereurs.id, zoneIds: acquereurs.zoneIds }).from(acquereurs);
+    expect(apres.find((a) => a.id === id)!.zoneIds).toEqual([]);
+    expect(apres.filter((a) => a.id !== id).every((a) => !a.zoneIds.includes(bordeaux))).toBe(true);
   });
 });
 

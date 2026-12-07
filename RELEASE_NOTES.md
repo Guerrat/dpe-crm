@@ -38,6 +38,16 @@ Branche `claude/lot-6-acquereurs`, construite sur le lot 5.
 - **Budget** : il est affiché, mais pas comparé, car les logements repérés n'ont pas de prix. La fiche logement donne une fourchette DVF.
 - **RGPD** : les acquéreurs sont des données personnelles de clients. Le formulaire le rappelle : seulement ce qui sert à la recherche, et une suppression quand elle est terminée (au plus tard trois ans après le dernier contact).
 
+### Corrections avant fusion (relecture des six lots)
+
+- **Tableau de bord** : le travail fait sur un DPE refait depuis (actions, rendez-vous, mandats) reste compté. Avant, il disparaissait des chiffres dès que le propriétaire faisait refaire son DPE, ce qui est fréquent juste après un mandat.
+- **Zones** : supprimer une zone la retire aussi des recherches d'acquéreurs. Sinon, ces acquéreurs ne trouvaient plus aucun bien.
+- **Cadastre** :
+  - une mise à jour du DPE par l'ADEME n'efface plus la parcelle déjà trouvée ;
+  - elle n'est relue que si le point du DPE a bougé ;
+  - la recherche abandonne au bout de 8 secondes si l'IGN ne répond pas, au lieu d'attendre jusqu'à deux minutes.
+- **Rattrapage ADEME** : un lot refusé par l'API n'est plus redemandé à chaque synchro.
+
 ### Technique
 
 - Migration `0004_acquereurs`, uniquement additive : nouvelle table `acquereurs`.

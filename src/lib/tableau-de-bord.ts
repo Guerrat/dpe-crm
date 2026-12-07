@@ -2,7 +2,8 @@
  * Indicateurs du tableau de bord : où en sont les logements, ce que l'équipe a fait sur la période,
  * et ce qui arrive de l'ADEME. Tout est calculé en base, à la demande (pas de table d'agrégats).
  *
- * Périmètre commun : logements à jour (pas remplacés par un DPE plus récent), éventuellement d'une zone.
+ * Périmètre : logements à jour (pas remplacés par un DPE plus récent), éventuellement d'une zone.
+ * Les activités, elles, comptent aussi sur les DPE remplacés depuis : c'est le travail de l'équipe.
  * Les dates d'activité sont lues à l'heure de Paris.
  */
 import { sql, type SQL } from "drizzle-orm";
@@ -81,9 +82,11 @@ export async function tableauDeBord(db: Db, p: ParamsTdb): Promise<TableauDeBord
   // Logements à jour du périmètre.
   const actifs = sql`logements.remplace_par is null and ${zone("logements")}`;
   const prioritaire = niveauSql("prioritaire", p.aujourdHui);
-  // Activités de la période sur un logement du périmètre (alias a, jointes à logements).
+  // Activités de la période sur un logement de la zone (alias a, jointes à logements).
+  // Y compris sur un DPE remplacé depuis : le travail fait reste compté quand le propriétaire
+  // fait refaire son DPE (fréquent juste après un mandat).
   const activitesPeriode = sql`from activites a join logements on logements.numero_dpe = a.numero_dpe
-    where ${dateParis(sql`a.created_at`)} >= ${debut} and ${actifs}`;
+    where ${dateParis(sql`a.created_at`)} >= ${debut} and ${zone("logements")}`;
   const passages = (statut: string) =>
     sql`count(distinct a.numero_dpe) filter (where a.nouveau_statut = ${statut})::int`;
 

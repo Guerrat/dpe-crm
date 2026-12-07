@@ -70,7 +70,8 @@ const versParcelle = (f: FeatureParcelle, approchee: boolean): Parcelle => ({
 
 /** Parcelle contenant le point, sinon la plus proche dans un rayon d'environ 15 m ; null si aucune. */
 export async function chercherParcelle(lon: number, lat: number, opts: HttpOptions = {}): Promise<Parcelle | null> {
-  const http = { retryDelaysMs: [1_000], ...opts };
+  // Appelé pendant l'affichage de la fiche : réponse rapide ou rien (on réessaiera à la prochaine ouverture).
+  const http = { retryDelaysMs: [], timeoutMs: 8_000, ...opts };
   const exacte = await getJson<ReponseCadastre>(urlParcelles({ type: "Point", coordinates: [lon, lat] }), http);
   if (exacte.features.length > 0) return versParcelle(exacte.features[0], false);
 

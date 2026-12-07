@@ -96,6 +96,26 @@ describe("runSync", () => {
     expect(row.statut).toBe("contacte");
   });
 
+  it("mise à jour ADEME : la parcelle lue par l'app est gardée, sauf si le point du DPE a bougé", async () => {
+    await addZone();
+    const d = dpe();
+    api.rayon.dpe03existant = [d];
+    await sync();
+    const lu = new Date("2026-12-01T09:00:00Z");
+    await db.update(logements).set({ parcelle: "P1", surfaceParcelleM2: 600, cadastreLuLe: lu }).where(eq(logements.numeroDpe, d.numero_dpe));
+    const lire = async () => (await db.select().from(logements).where(eq(logements.numeroDpe, d.numero_dpe)))[0];
+
+    api.updatedAt.dpe03existant = "2026-12-02T20:00:00Z";
+    api.rayon.dpe03existant = [{ ...d, etiquette_dpe: "E", date_derniere_modification_dpe: "2026-11-30" }];
+    await sync();
+    expect(await lire()).toMatchObject({ etiquetteDpe: "E", parcelle: "P1", surfaceParcelleM2: 600, cadastreLuLe: lu });
+
+    api.updatedAt.dpe03existant = "2026-12-03T20:00:00Z";
+    api.rayon.dpe03existant = [{ ...d, _geopoint: "45.7701,4.8302", date_derniere_modification_dpe: "2026-12-02" }];
+    await sync();
+    expect(await lire()).toMatchObject({ lat: 45.7701, parcelle: null, surfaceParcelleM2: null, cadastreLuLe: null });
+  });
+
   it("zones qui se chevauchent : un seul logement, deux rattachements", async () => {
     await addZone("Lyon");
     await addZone("Villeurbanne", 4.88, 45.77, 3);
@@ -331,6 +351,16 @@ describe("Enrichissement ADEME (lot 2)", () => {
     expect(api.calls.some((c) => c.includes("dpe02neuf/lines") && c.includes("numero_dpe_in"))).toBe(true);
     const restants = await db.select().from(logements).where(lt(logements.champsAdeme, CHAMPS_ADEME_VERSION));
     expect(restants).toHaveLength(0);
+  });
+
+  it("rattrapage refusé par l'API (4xx) : le lot est marqué, la synchro suivante ne bloque pas dessus", async () => {
+    await db.insert(logements).values({ numeroDpe: "2669E0000002B", jeu: "existant" });
+    api.failWith = 400;
+    const res = await sync();
+    expect(res.statut).toBe("erreur");
+    expect(res.erreurs.some((e) => e.startsWith("Rattrapage"))).toBe(true);
+    const [l] = await db.select().from(logements);
+    expect(l.champsAdeme).toBe(CHAMPS_ADEME_VERSION);
   });
 
   it("budget dépassé : le rattrapage s'arrête et reprendra au passage suivant", async () => {

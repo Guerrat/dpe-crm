@@ -171,11 +171,18 @@ function enrichissement(row: AdemeRow) {
  */
 const NON_ECRASEES = new Set([
   "numeroDpe", "remplacePar", "firstSeenAt", "updatedAt", "statut", "assigneA", "prochaineAction",
+  // Cadastre (lot 5) : lu par l'app, pas par l'ADEME. Gardé, sauf si le point du DPE a bougé.
+  "parcelle", "surfaceParcelleM2", "cadastreLuLe",
 ]);
+const POINT_DEPLACE = `(excluded."lat" is distinct from "logements"."lat" or excluded."lon" is distinct from "logements"."lon")`;
+const siPointDeplace = (colonne: string) => sql.raw(`case when ${POINT_DEPLACE} then null else "logements"."${colonne}" end`);
 const UPDATE_SET = Object.fromEntries([
   ...Object.entries(getTableColumns(logements))
     .filter(([key]) => !NON_ECRASEES.has(key))
     .map(([key, col]) => [key, sql.raw(`excluded."${col.name}"`)]),
+  ["parcelle", siPointDeplace("parcelle")],
+  ["surfaceParcelleM2", siPointDeplace("surface_parcelle_m2")],
+  ["cadastreLuLe", siPointDeplace("cadastre_lu_le")],
   ["updatedAt", sql`now()`],
 ]);
 
@@ -342,12 +349,20 @@ export async function completerChamps(
 
       const lignes: ReturnType<typeof enrichissement>[] = [];
       const vus: string[] = [];
-      for await (const page of iterLines(JEUX[jeu], paramsNumeros(jeu, numeros), opts)) {
-        for (const row of page) {
-          if (!numeros.includes(row.numero_dpe) || vus.includes(row.numero_dpe)) continue;
-          vus.push(row.numero_dpe);
-          lignes.push(enrichissement(row));
+      try {
+        for await (const page of iterLines(JEUX[jeu], paramsNumeros(jeu, numeros), opts)) {
+          for (const row of page) {
+            if (!numeros.includes(row.numero_dpe) || vus.includes(row.numero_dpe)) continue;
+            vus.push(row.numero_dpe);
+            lignes.push(enrichissement(row));
+          }
         }
+      } catch (err) {
+        // Requête refusée pour de bon (4xx) : on marque le lot, sinon chaque synchro bloquerait dessus.
+        if (err instanceof ApiError) {
+          await db.update(logements).set({ champsAdeme: CHAMPS_ADEME_VERSION }).where(inArray(logements.numeroDpe, numeros));
+        }
+        throw err;
       }
 
       await db.transaction(async (tx) => {
