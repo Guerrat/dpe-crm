@@ -5,6 +5,46 @@ Un lot est « non publié » tant qu'il n'est pas fusionné dans `main` et dépl
 
 ---
 
+## Lot 6 : acquéreurs et matching (non publié)
+
+Branche `claude/lot-6-acquereurs`, construite sur le lot 5.
+
+### Nouveautés
+
+- **Page « Acquéreurs »** dans le menu, pour tous les membres :
+  - la liste des acquéreurs en recherche, avec leur recherche résumée et leur conseiller ;
+  - pour chacun, le nombre de biens qui correspondent, dont les nouveaux (DPE reçus ces 7 derniers jours) et ceux déjà sous mandat ;
+  - un onglet pour les acquéreurs archivés.
+- **Fiche acquéreur** :
+  - contact (téléphone, e-mail), conseiller et notes ;
+  - la recherche : maison ou appartement, surface minimale et maximale, nombre de pièces, terrain minimal, budget, étiquettes DPE acceptées ;
+  - le secteur : des zones, des codes postaux, ou les deux (l'un ou l'autre suffit). Rien de coché signifie partout.
+- **Biens correspondants**, sur la fiche acquéreur, classés par **pertinence** (0 à 100) :
+  - surface (50 points) : dans la fourchette, ou un peu en dehors (moins de 10 % d'écart, 20 points) ;
+  - pièces (25 points) ;
+  - terrain (25 points), d'après la parcelle cadastrale du lot 5.
+  - À pertinence égale : les mandats signés d'abord, puis le meilleur potentiel, puis le plus récent.
+  - Ce qui reste à vérifier est indiqué sous la pertinence (« Nombre de pièces inconnu », « Terrain pas encore connu »).
+- **Sur la fiche logement** : une carte « N acquéreurs pour ce bien » liste les acquéreurs dont la recherche correspond. C'est un argument concret pour contacter le propriétaire.
+- **Archiver** un acquéreur le retire des fiches logement. **Supprimer** l'efface définitivement, après confirmation.
+
+### À savoir
+
+- La pertinence mesure l'adéquation à la recherche, pas la probabilité de vente : c'est le rôle du score de potentiel.
+- **Jamais proposés** : les logements en opposition, pas intéressés ou au mandat perdu, et les DPE remplacés. Les mandats signés sont proposés : on peut les présenter tout de suite.
+- **Ce qui écarte un logement** : le type, le secteur, une étiquette non acceptée, une surface à plus de 10 % de la fourchette, une parcelle plus petite que le terrain demandé.
+- **Pièces** : la typologie du DPE est souvent absente pour les maisons, et souvent « T1 » par défaut. Elle ne fait donc jamais écarter un logement, elle donne seulement moins de points.
+- **Terrain** : la parcelle n'est connue qu'une fois la fiche du logement ouverte (lot 5). Avant, le logement est gardé avec la mention « Terrain pas encore connu ».
+- **Budget** : il est affiché, mais pas comparé, car les logements repérés n'ont pas de prix. La fiche logement donne une fourchette DVF.
+- **RGPD** : les acquéreurs sont des données personnelles de clients. Le formulaire le rappelle : seulement ce qui sert à la recherche, et une suppression quand elle est terminée (au plus tard trois ans après le dernier contact).
+
+### Technique
+
+- Migration `0004_acquereurs`, uniquement additive : nouvelle table `acquereurs`.
+- Une seule règle, `correspondance()` dans `src/lib/acquereurs.ts`, sert dans les deux sens. La requête SQL ne fait qu'écarter en base ce que la règle écarterait. Un test le vérifie sur 128 logements et cinq recherches.
+
+---
+
 ## Lot 5 : terrain et prix du quartier (non publié)
 
 Branche `claude/lot-5-cadastre-dvf`, construite sur le lot 4.

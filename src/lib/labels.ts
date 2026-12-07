@@ -61,3 +61,10 @@ export function dateFr(v: string | Date | null | undefined): string {
 
 export const todayIso = () =>
   new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }); // AAAA-MM-JJ
+
+/** Recherche d'un acquéreur (lot 6) : ici pour pouvoir servir aussi dans les composants client. */
+export const TYPES_RECHERCHE = [
+  { value: "maison", label: "Maison" },
+  { value: "appartement", label: "Appartement" },
+] as const;
+export const ETIQUETTES = ["A", "B", "C", "D", "E", "F", "G"] as const;

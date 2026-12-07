@@ -92,3 +92,15 @@ export function PageTitle({ children, sub }: { children: React.ReactNode; sub?: 
     </div>
   );
 }
+
+/** Pertinence d'un bien pour un acquéreur (0 à 100), en barre et en chiffre. */
+export function Pertinence({ valeur }: { valeur: number }) {
+  return (
+    <span className="inline-flex items-center gap-2" title={`Pertinence ${valeur} sur 100`}>
+      <span className="h-2 w-14 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+        <span className="block h-full rounded-full bg-sky-600" style={{ width: `${valeur}%` }} />
+      </span>
+      <span className="font-display text-sm font-semibold tabular-nums">{valeur}</span>
+    </span>
+  );
+}

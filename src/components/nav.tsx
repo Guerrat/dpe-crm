@@ -10,6 +10,7 @@ export function Nav({ isAdmin }: { isAdmin: boolean }) {
     { href: "/logements", label: "Logements", active: path.startsWith("/logements") && !relance },
     { href: "/logements?relance=1", label: "À relancer", active: path === "/logements" && relance },
     { href: "/carte", label: "Carte", active: path === "/carte" },
+    { href: "/acquereurs", label: "Acquéreurs", active: path.startsWith("/acquereurs") },
     { href: "/tableau-de-bord", label: "Tableau de bord", active: path === "/tableau-de-bord" },
     { href: "/zones", label: "Zones", active: path === "/zones" },
     { href: "/synchro", label: "Synchro", active: path === "/synchro" },

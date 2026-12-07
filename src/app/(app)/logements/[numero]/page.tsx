@@ -8,6 +8,7 @@ import { activites, logementZones, logements, users, zones } from "@/db/schema";
 import { requireUser } from "@/lib/dal";
 import { ACTIVITE_LABEL, dateFr, JEU_LABEL, RAPPEL_CONSENTEMENT_APPEL, STATUTS, todayIso, TYPES_ACTIVITE } from "@/lib/labels";
 import { potentiel } from "@/lib/potentiel";
+import { acquereursPour } from "@/lib/acquereurs";
 import { liensExternes } from "@/lib/liens-externes";
 import {
   echeanceLocation,
@@ -17,7 +18,7 @@ import {
   ISOLATION_COULEUR,
 } from "@/lib/dpe-regles";
 import { addActivite, updateSuivi } from "@/app/actions/logements";
-import { Etiquette, PotentielBadge, StatutBadge } from "@/components/ui";
+import { Etiquette, Pertinence, PotentielBadge, StatutBadge } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { MarcheLocalCarte, MarcheLocalChargement } from "./marche-local";
 
@@ -47,7 +48,7 @@ export default async function LogementPage({ params }: PageProps<"/logements/[nu
       .where(eq(activites.numeroDpe, numero))
       .orderBy(desc(activites.id)),
     db
-      .select({ nom: zones.nom, distanceKm: logementZones.distanceKm })
+      .select({ id: zones.id, nom: zones.nom, distanceKm: logementZones.distanceKm })
       .from(logementZones)
       .innerJoin(zones, eq(zones.id, logementZones.zoneId))
       .where(eq(logementZones.numeroDpe, numero)),
@@ -57,6 +58,7 @@ export default async function LogementPage({ params }: PageProps<"/logements/[nu
       : Promise.resolve([]),
   ]);
 
+  const interesses = await acquereursPour(db, { ...l, zoneIds: rattachements.map((z) => z.id) });
   const liens = liensExternes(l);
   const location = echeanceLocation(l.etiquetteDpe, l.codePostal);
   const reevaluer = etiquetteAReevaluer(l);
@@ -235,6 +237,30 @@ export default async function LogementPage({ params }: PageProps<"/logements/[nu
               Le score décrit le logement et son DPE, pas ses occupants. C’est un ordre de priorité, pas une probabilité de vente.
             </p>
           </section>
+
+          {/* Acquéreurs dont la recherche correspond (lot 6) */}
+          {interesses.length > 0 && (
+            <section className="card h-fit">
+              <h2 className="mb-1 text-sm font-semibold">
+                {interesses.length} acquéreur{interesses.length > 1 ? "s" : ""} pour ce bien
+              </h2>
+              <p className="mb-3 text-xs text-slate-500">Leur recherche correspond : un argument concret pour contacter le propriétaire.</p>
+              <ul className="flex flex-col gap-2">
+                {interesses.slice(0, 5).map((a) => (
+                  <li key={a.id} className="flex items-center justify-between gap-3 text-sm">
+                    <span className="min-w-0">
+                      <Link href={`/acquereurs/${a.id}`} className="font-bold text-sky-800 hover:underline">{a.nom}</Link>
+                      <span className="block text-xs text-slate-500">
+                        {[a.budgetMax !== null ? `jusqu’à ${a.budgetMax.toLocaleString("fr-FR")} €` : null, a.conseiller].filter(Boolean).join(" · ") || " "}
+                      </span>
+                    </span>
+                    <Pertinence valeur={a.pertinence} />
+                  </li>
+                ))}
+              </ul>
+              {interesses.length > 5 && <p className="mt-2 text-xs text-slate-500">Et {interesses.length - 5} autre{interesses.length > 6 ? "s" : ""}.</p>}
+            </section>
+          )}
 
           {/* Énergie et travaux (champs ADEME du lot 2) */}
           <section className="card h-fit">

@@ -23,6 +23,7 @@ Application de suivi des logements (appartements et maisons) qui viennent de fai
 - **Score de potentiel** (0 à 100, trois niveaux) : il est calculé à partir de l'âge du DPE, de la visite du logement, de la loi Climat, d'un DPE refait, des travaux à prévoir et des échanges en cours. Chaque point est expliqué sur la fiche, et la liste peut être triée et filtrée par potentiel. Le score décrit le logement, pas ses occupants.
 - **Tableau de bord** : chiffres clés (DPE reçus, prioritaires, relances, mandats), répartition par étape du parcours, DPE reçus par semaine, et suivi par membre et par zone. La période et la zone se choisissent.
 - **Terrain et prix du quartier** sur la fiche : surface de la parcelle cadastrale (IGN), prix médian au m² des ventes autour (DVF), fourchette indicative pour la surface du DPE, ventes les plus proches et ventes passées sur la même parcelle.
+- **Acquéreurs** : la recherche de chaque acquéreur (type, surface, pièces, terrain, étiquettes, secteur, budget) est comparée aux logements repérés. Les biens qui correspondent sont classés par pertinence, et chaque fiche logement liste les acquéreurs intéressés.
 - **Liens utiles** sur la fiche : DPE officiel (observatoire ADEME), plan, cadastre (cartes.gouv.fr), bâtiment (RNB), risques (Géorisques). Ce sont de simples liens : aucune adresse n'y figure.
 
 ## Pile technique
@@ -76,6 +77,7 @@ npm run db:generate  # après une modification de src/db/schema.ts : crée la mi
 - **Nouveaux champs** : quand on ajoute des champs ADEME, `CHAMPS_ADEME_VERSION` (dans `src/lib/sync.ts`) est incrémenté et la synchro relit d'elle-même, par lots de 100, les DPE déjà en base. Ni leur suivi ni leur date de mise à jour ne changent.
 - **Ventes (DVF)** : cinq dernières années seulement, avec plusieurs mois de retard ; ni l'Alsace-Moselle ni Mayotte. On ne garde que les ventes d'un seul logement. Les ventes d'une commune sont téléchargées à la première fiche ouverte, puis gardées 60 jours. Ce sont des repères, pas une estimation. La licence interdit de réidentifier les personnes et de laisser les moteurs de recherche indexer ces données.
 - **Cadastre** : la parcelle est cherchée sous les coordonnées du DPE, ou la plus proche à environ 15 m si le point tombe sur la rue.
+- **Acquéreurs (RGPD)** : ce sont des données personnelles de clients. On ne garde que ce qui sert à la recherche, et on supprime la fiche quand la recherche est terminée.
 - **Pas de propriétaire** : les données ouvertes ne contiennent ni nom ni coordonnées.
 - **RGPD** : une adresse précise (étage, porte) permet d'identifier l'occupant. Toute prospection doit l'informer et respecter son droit d'opposition (statut « Opposition »). À valider avec votre DPO avant la mise en production.
 
@@ -93,12 +95,13 @@ src/
   lib/tableau-de-bord.ts indicateurs du tableau de bord (requêtes SQL)
   lib/cadastre.ts        parcelle sous un point (API Carto de l'IGN)
   lib/dvf.ts             ventes DVF : chargement par commune, repères de prix, ventes proches
+  lib/acquereurs.ts      matching acquéreurs et logements : règle, préfiltre SQL, formulaire
   lib/session.ts, dal.ts sessions et contrôle d'accès
-  app/actions/*          server actions (suivi, zones, synchro, équipe, connexion)
-  app/(app)/*            pages protégées : logements, fiche, carte, tableau de bord, zones, synchro, équipe
+  app/actions/*          server actions (suivi, acquéreurs, zones, synchro, équipe, connexion)
+  app/(app)/*            pages protégées : logements, fiche, carte, acquéreurs, tableau de bord, zones, synchro, équipe
   app/api/cron/sync      route appelée par Vercel Cron
   app/api/export         export CSV
 drizzle/                 migrations SQL générées
-tests/                   tests de la synchro, du rattrapage, des filtres, des règles métier, des liens, du cadastre et de DVF
+tests/                   tests de la synchro, du rattrapage, des filtres, des règles métier, des liens, du cadastre, de DVF et du matching
 RELEASE_NOTES.md         ce qui change pour l'équipe, lot par lot
 ```

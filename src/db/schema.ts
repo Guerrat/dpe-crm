@@ -217,8 +217,42 @@ export const dvfCommunes = pgTable("dvf_communes", {
   derniereVente: date("derniere_vente", { mode: "string" }),
 });
 
+/**
+ * Acquéreurs du portefeuille et leur recherche (lot 6). Données personnelles de clients :
+ * le strict nécessaire à la recherche, à supprimer quand elle est terminée.
+ */
+export const acquereurs = pgTable(
+  "acquereurs",
+  {
+    id: serial("id").primaryKey(),
+    nom: text("nom").notNull(),
+    telephone: text("telephone"),
+    email: text("email"),
+    notes: text("notes"),
+    /** maison, appartement ; vide = les deux. */
+    types: jsonb("types").$type<string[]>().notNull().default([]),
+    surfaceMin: integer("surface_min"),
+    surfaceMax: integer("surface_max"),
+    piecesMin: integer("pieces_min"),
+    /** Surface de parcelle minimale (maisons). */
+    terrainMin: integer("terrain_min"),
+    budgetMax: integer("budget_max"),
+    /** Secteur : zones et codes postaux ; les deux vides = partout. */
+    zoneIds: jsonb("zone_ids").$type<number[]>().notNull().default([]),
+    codesPostaux: jsonb("codes_postaux").$type<string[]>().notNull().default([]),
+    /** Étiquettes DPE acceptées ; vide = toutes. */
+    etiquettes: jsonb("etiquettes").$type<string[]>().notNull().default([]),
+    actif: boolean("actif").notNull().default(true),
+    conseillerId: integer("conseiller_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("idx_acquereurs_actif").on(t.actif)],
+);
+
 export type User = typeof users.$inferSelect;
 export type Zone = typeof zones.$inferSelect;
 export type Logement = typeof logements.$inferSelect;
 export type NewLogement = typeof logements.$inferInsert;
 export type VenteDvf = typeof dvfVentes.$inferSelect;
+export type Acquereur = typeof acquereurs.$inferSelect;
