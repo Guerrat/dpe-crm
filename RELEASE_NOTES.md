@@ -5,7 +5,7 @@ Un lot est « non publié » tant qu'il n'est pas fusionné dans `main` et dépl
 
 ---
 
-## Lot 6 : acquéreurs et matching (non publié)
+## Lot 6 : acquéreurs et matching (publié le 7 décembre 2026)
 
 Branche `claude/lot-6-acquereurs`, construite sur le lot 5.
 
@@ -55,7 +55,7 @@ Branche `claude/lot-6-acquereurs`, construite sur le lot 5.
 
 ---
 
-## Lot 5 : terrain et prix du quartier (non publié)
+## Lot 5 : terrain et prix du quartier (publié le 7 décembre 2026)
 
 Branche `claude/lot-5-cadastre-dvf`, construite sur le lot 4.
 
@@ -99,7 +99,7 @@ Une nouvelle carte **« Terrain et prix du quartier »** apparaît sur la fiche 
 
 ---
 
-## Lot 4 : tableau de bord (non publié)
+## Lot 4 : tableau de bord (publié le 7 décembre 2026)
 
 Branche `claude/lot-4-tableau-de-bord`, construite sur le lot 3. Le récap par e-mail est reporté : le tableau de bord n'a besoin d'aucun service externe.
 
@@ -134,7 +134,7 @@ Branche `claude/lot-4-tableau-de-bord`, construite sur le lot 3. Le récap par e
 
 ---
 
-## Lot 3 : score de potentiel expliqué (non publié)
+## Lot 3 : score de potentiel expliqué (publié le 7 décembre 2026)
 
 Branche `claude/lot-3-score-potentiel`, construite sur le lot 2.
 
@@ -170,7 +170,7 @@ Branche `claude/lot-3-score-potentiel`, construite sur le lot 2.
 
 ---
 
-## Lot 2 : un DPE plus parlant (non publié)
+## Lot 2 : un DPE plus parlant (publié le 7 décembre 2026)
 
 Branche `claude/lot-2-enrichissement-ademe`, construite sur le lot 1.
 
@@ -209,7 +209,7 @@ Branche `claude/lot-2-enrichissement-ademe`, construite sur le lot 1.
 
 ---
 
-## Lot 1 : suivi commercial et conformité (non publié)
+## Lot 1 : suivi commercial et conformité (publié le 7 décembre 2026)
 
 Branche `claude/lot-1-crm-conformite`.
 
