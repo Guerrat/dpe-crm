@@ -38,6 +38,7 @@ export async function updateSuivi(numero: string, fd: FormData) {
         userId: user.id,
         type: "statut",
         contenu: `${STATUT_LABEL[row.statut] ?? row.statut} → ${STATUT_LABEL[statut]}`,
+        nouveauStatut: statut,
       });
     }
     if (assigne !== row.assigneA) {

@@ -168,9 +168,11 @@ export const activites = pgTable(
     userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
     type: text("type").notNull(), // note, appel, courrier, visite, email, statut, assignation
     contenu: text("contenu").notNull(),
+    /** Pour un changement de statut (type « statut ») : la valeur du nouveau statut. Sert au tableau de bord. */
+    nouveauStatut: text("nouveau_statut"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("idx_activites_dpe").on(t.numeroDpe)],
+  (t) => [index("idx_activites_dpe").on(t.numeroDpe), index("idx_activites_date").on(t.createdAt)],
 );
 
 export type User = typeof users.$inferSelect;

@@ -21,6 +21,7 @@ Application de suivi des logements (appartements et maisons) qui viennent de fai
 - **Énergie et travaux** sur la fiche : coût annuel estimé, énergie et type de chauffage, isolation (murs, fenêtres, toiture, plancher). Les passoires (F, G) portent un bandeau avec le calendrier d'interdiction de location de la loi Climat. Un chauffage électrique calculé avec un ancien coefficient (2,3 ou 1,9, contre 1,7 en 2027) est signalé : son étiquette peut être meilleure aujourd'hui.
 - **DPE « via l'immeuble »** : les DPE d'appartement déduits de celui de l'immeuble, sans visite du logement, sont signalés et peuvent être masqués. Un filtre par énergie de chauffage complète la liste, la carte et l'export.
 - **Score de potentiel** (0 à 100, trois niveaux) : il est calculé à partir de l'âge du DPE, de la visite du logement, de la loi Climat, d'un DPE refait, des travaux à prévoir et des échanges en cours. Chaque point est expliqué sur la fiche, et la liste peut être triée et filtrée par potentiel. Le score décrit le logement, pas ses occupants.
+- **Tableau de bord** : chiffres clés (DPE reçus, prioritaires, relances, mandats), répartition par étape du parcours, DPE reçus par semaine, et suivi par membre et par zone. La période et la zone se choisissent.
 - **Liens utiles** sur la fiche : DPE officiel (observatoire ADEME), plan, cadastre (cartes.gouv.fr), bâtiment (RNB), risques (Géorisques). Ce sont de simples liens : aucune adresse n'y figure.
 
 ## Pile technique
@@ -86,9 +87,10 @@ src/
   lib/logements-query.ts filtres de la liste (partagés avec l'export CSV)
   lib/dpe-regles.ts      règles métier : loi Climat, coefficient de l'électricité, méthode du DPE
   lib/potentiel.ts       score de potentiel : barème, raisons, et même calcul en SQL pour le tri
+  lib/tableau-de-bord.ts indicateurs du tableau de bord (requêtes SQL)
   lib/session.ts, dal.ts sessions et contrôle d'accès
   app/actions/*          server actions (suivi, zones, synchro, équipe, connexion)
-  app/(app)/*            pages protégées : logements, fiche, zones, synchro, équipe
+  app/(app)/*            pages protégées : logements, fiche, carte, tableau de bord, zones, synchro, équipe
   app/api/cron/sync      route appelée par Vercel Cron
   app/api/export         export CSV
 drizzle/                 migrations SQL générées

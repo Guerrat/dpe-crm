@@ -15,6 +15,13 @@
       "when": 1796589429564,
       "tag": "0001_enrichissement_ademe",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796635370971,
+      "tag": "0002_statut_des_activites",
+      "breakpoints": true
     }
   ]
 }

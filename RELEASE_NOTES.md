@@ -5,6 +5,41 @@ Un lot est « non publié » tant qu'il n'est pas fusionné dans `main` et dépl
 
 ---
 
+## Lot 4 : tableau de bord (non publié)
+
+Branche `claude/lot-4-tableau-de-bord`, construite sur le lot 3. Le récap par e-mail est reporté : le tableau de bord n'a besoin d'aucun service externe.
+
+### Nouveautés
+
+- **Page « Tableau de bord »** dans le menu, pour tous les membres. On y choisit la période (7 jours, 30 jours, 3 mois ou 12 mois) et la zone.
+- **Quatre chiffres clés**, chacun cliquable vers la liste filtrée :
+  - DPE reçus ;
+  - logements prioritaires, dont ceux pas encore contactés ;
+  - relances arrivées à échéance ;
+  - mandats signés.
+- **Où en sont les logements** : le nombre de logements à chaque étape du parcours, de « Nouveau » à « Mandat signé ». À côté, le nombre de logements passés par chaque étape sur la période. Les sorties (à surveiller, pas intéressé, mandat perdu, opposition) sont résumées en dessous.
+- **DPE reçus par semaine** sur 12 semaines, avec le détail en tableau.
+- **Par membre** :
+  - portefeuille en prospection et relances à faire, à la date du jour ;
+  - actions, rendez-vous, estimations et mandats, sur la période.
+  - Les logements en prospection sans personne assignée sont comptés à part.
+- **Par zone** : logements, prioritaires, échanges en cours et mandats signés.
+
+### À savoir
+
+- Un mandat ou un rendez-vous est attribué à **la personne qui a changé le statut**, pas forcément à celle qui est assignée.
+- Les DPE remplacés par un plus récent ne sont pas comptés.
+
+### Technique
+
+- Migration `0002_statut_des_activites` :
+  - elle ajoute la colonne `activites.nouveau_statut` et un index sur la date des activités ;
+  - elle remplit cette colonne pour l'historique, à partir du texte « Ancien → Nouveau » déjà enregistré.
+- Le code actuellement en production reste compatible. Un changement de statut fait par l'ancien code entre la migration et la mise en ligne n'aurait pas de `nouveau_statut` : quelques minutes au plus, au moment du déploiement.
+- Les indicateurs sont calculés à la demande, en SQL, dans `src/lib/tableau-de-bord.ts`.
+
+---
+
 ## Lot 3 : score de potentiel expliqué (non publié)
 
 Branche `claude/lot-3-score-potentiel`, construite sur le lot 2.
