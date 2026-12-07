@@ -130,6 +130,11 @@ export const logements = pgTable(
      * Le rattrapage relit les DPE dont la version est inférieure à CHAMPS_ADEME_VERSION.
      */
     champsAdeme: integer("champs_ademe").notNull().default(1),
+    // Cadastre (lot 5) : parcelle sous les coordonnées du DPE, lue à l'ouverture de la fiche.
+    parcelle: text("parcelle"), // identifiant cadastral (IDU), ex. 69382000AB0062
+    surfaceParcelleM2: integer("surface_parcelle_m2"), // contenance cadastrale
+    /** Date de la recherche de parcelle ; NULL = pas encore cherchée (une parcelle introuvable reste NULL). */
+    cadastreLuLe: timestamp("cadastre_lu_le", { withTimezone: true }),
     firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     // Suivi CRM
@@ -175,7 +180,45 @@ export const activites = pgTable(
   (t) => [index("idx_activites_dpe").on(t.numeroDpe), index("idx_activites_date").on(t.createdAt)],
 );
 
+/**
+ * Ventes immobilières (DVF, DGFiP) d'une commune, chargées à la demande depuis geo-dvf (data.gouv.fr).
+ * On ne garde que les ventes d'un seul logement (maison ou appartement, avec ou sans dépendances) :
+ * le prix d'une vente groupée ne dit rien du prix d'un logement.
+ */
+export const dvfVentes = pgTable(
+  "dvf_ventes",
+  {
+    idMutation: text("id_mutation").primaryKey(),
+    codeCommune: text("code_commune").notNull(),
+    dateMutation: date("date_mutation", { mode: "string" }).notNull(),
+    typeLocal: text("type_local").notNull(), // maison | appartement
+    prix: doublePrecision("prix").notNull(),
+    surfaceBati: doublePrecision("surface_bati").notNull(),
+    pieces: integer("pieces"),
+    surfaceTerrain: doublePrecision("surface_terrain"),
+    idParcelle: text("id_parcelle"),
+    adresse: text("adresse"),
+    lat: doublePrecision("lat"),
+    lon: doublePrecision("lon"),
+  },
+  (t) => [
+    index("idx_dvf_commune").on(t.codeCommune, t.typeLocal),
+    index("idx_dvf_parcelle").on(t.idParcelle),
+    index("idx_dvf_lat").on(t.lat),
+  ],
+);
+
+/** Communes dont les ventes DVF sont en base, et quand elles ont été chargées. */
+export const dvfCommunes = pgTable("dvf_communes", {
+  codeCommune: text("code_commune").primaryKey(),
+  chargeLe: timestamp("charge_le", { withTimezone: true }).notNull().defaultNow(),
+  ventes: integer("ventes").notNull().default(0),
+  /** Date de la vente la plus récente du fichier (les données DVF ont plusieurs mois de retard). */
+  derniereVente: date("derniere_vente", { mode: "string" }),
+});
+
 export type User = typeof users.$inferSelect;
 export type Zone = typeof zones.$inferSelect;
 export type Logement = typeof logements.$inferSelect;
 export type NewLogement = typeof logements.$inferInsert;
+export type VenteDvf = typeof dvfVentes.$inferSelect;

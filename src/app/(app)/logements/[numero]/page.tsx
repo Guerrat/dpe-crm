@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -18,6 +19,7 @@ import {
 import { addActivite, updateSuivi } from "@/app/actions/logements";
 import { Etiquette, PotentielBadge, StatutBadge } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
+import { MarcheLocalCarte, MarcheLocalChargement } from "./marche-local";
 
 export const metadata: Metadata = { title: "Fiche logement" };
 
@@ -197,6 +199,11 @@ export default async function LogementPage({ params }: PageProps<"/logements/[nu
               </ol>
             )}
           </section>
+
+          {/* Terrain et prix du quartier (lot 5) : cadastre et ventes DVF, chargés après le reste de la fiche. */}
+          <Suspense fallback={<MarcheLocalChargement />}>
+            <MarcheLocalCarte l={l} />
+          </Suspense>
         </div>
 
         <div className="flex flex-col gap-4">

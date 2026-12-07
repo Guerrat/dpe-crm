@@ -5,6 +5,50 @@ Un lot est « non publié » tant qu'il n'est pas fusionné dans `main` et dépl
 
 ---
 
+## Lot 5 : terrain et prix du quartier (non publié)
+
+Branche `claude/lot-5-cadastre-dvf`, construite sur le lot 4.
+
+### Nouveautés
+
+Une nouvelle carte **« Terrain et prix du quartier »** apparaît sur la fiche logement. Elle se charge après le reste de la fiche, pour ne pas la ralentir.
+
+- **Terrain** : pour une maison, la surface de la parcelle cadastrale et sa référence (section et numéro). Pour un appartement, c'est la parcelle de l'immeuble.
+- **Prix médian au m²** des maisons ou des appartements vendus autour, sur les 24 derniers mois de données :
+  - à moins de 500 m s'il y a au moins 8 ventes ;
+  - sinon à moins de 1 km ;
+  - sinon dans toute la commune.
+  - L'écart affiché à côté contient la moitié des ventes.
+- **Fourchette indicative** : cet écart multiplié par la surface du DPE.
+- **Ventes les plus proches** (jusqu'à 8, à moins de 1 km, sur 3 ans) : date, adresse, surface, pièces, terrain pour les maisons, prix, prix au m² et distance. Quand il y en a assez, on ne garde que celles de surface proche (± 30 %).
+- **Déjà vendu sur cette parcelle** : les ventes passées de la maison elle-même, ou d'autres logements du même immeuble.
+
+### À savoir
+
+- **Des repères, pas une estimation.** L'état, l'étage et les travaux font varier le prix. La carte le rappelle.
+- **Données DVF** (DGFiP, publiées par Etalab) :
+  - elles couvrent seulement les cinq dernières années, avec plusieurs mois de retard (ventes jusqu'au 31/12/2025 aujourd'hui) ;
+  - elles excluent l'Alsace-Moselle et Mayotte : la carte l'indique pour ces communes ;
+  - seules les ventes d'un seul logement sont retenues (avec ses dépendances) : une vente groupée ou mêlée à un local commercial n'a pas de prix au m² fiable ;
+  - les prix au m² en dehors de 300 à 30 000 € sont écartés.
+- **Cadastre** : la parcelle est cherchée sous le point du DPE. Si ce point tombe sur la rue, on prend la parcelle la plus proche dans un rayon d'environ 15 m. Sans coordonnées, pas de parcelle.
+- **Première ouverture** d'une fiche dans une commune : les ventes de la commune sont téléchargées (une à quelques secondes). Elles sont ensuite gardées 60 jours. La parcelle, elle, est cherchée une seule fois par logement.
+- **Licence DVF** : pas de réidentification des personnes, pas d'indexation par les moteurs de recherche. L'app est privée, rien n'est publié.
+
+### Technique
+
+- Migration `0003_cadastre_dvf`, uniquement additive :
+  - nouvelles colonnes `logements.parcelle`, `surface_parcelle_m2` et `cadastre_lu_le` ;
+  - nouvelles tables `dvf_ventes` et `dvf_communes`.
+- Sources, sans clé d'API :
+  - API Carto de l'IGN (module cadastre) ;
+  - fichiers geo-dvf par commune sur files.data.gouv.fr.
+  - `APICARTO_URL` et `DVF_URL` permettent de les remplacer.
+- Paris, Lyon et Marseille sont publiés par arrondissement : le code est déduit du code postal si besoin.
+- Code : `src/lib/cadastre.ts`, `src/lib/dvf.ts`, et la carte dans `src/app/(app)/logements/[numero]/marche-local.tsx`.
+
+---
+
 ## Lot 4 : tableau de bord (non publié)
 
 Branche `claude/lot-4-tableau-de-bord`, construite sur le lot 3. Le récap par e-mail est reporté : le tableau de bord n'a besoin d'aucun service externe.
