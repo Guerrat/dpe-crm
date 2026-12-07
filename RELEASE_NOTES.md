@@ -5,7 +5,7 @@ Un lot est « non publié » tant qu'il n'est pas fusionné dans `main` et dépl
 
 ---
 
-## Adresses retrouvées quand l'ADEME ne les localise pas (non publié)
+## Adresses retrouvées quand l'ADEME ne les localise pas (publié le 7 décembre 2026)
 
 Branche `claude/geocodage-ban`, construite sur `main`.
 
