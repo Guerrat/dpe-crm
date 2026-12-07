@@ -77,6 +77,7 @@ npm run db:generate  # après une modification de src/db/schema.ts : crée la mi
 - **Nouveaux champs** : quand on ajoute des champs ADEME, `CHAMPS_ADEME_VERSION` (dans `src/lib/sync.ts`) est incrémenté et la synchro relit d'elle-même, par lots de 100, les DPE déjà en base. Ni leur suivi ni leur date de mise à jour ne changent.
 - **Ventes (DVF)** : cinq dernières années seulement, avec plusieurs mois de retard ; ni l'Alsace-Moselle ni Mayotte. On ne garde que les ventes d'un seul logement. Les ventes d'une commune sont téléchargées à la première fiche ouverte, puis gardées 60 jours. Ce sont des repères, pas une estimation. La licence interdit de réidentifier les personnes et de laisser les moteurs de recherche indexer ces données.
 - **Cadastre** : la parcelle est cherchée sous les coordonnées du DPE, ou la plus proche à environ 15 m si le point tombe sur la rue.
+- **Adresses non localisées par l'ADEME** (environ 17 % des DPE existants fin 2026, souvent un code postal mal saisi) : l'app les cherche dans la Base adresse nationale, via le géocodeur de la Géoplateforme de l'IGN (`GEOCODAGE_URL`), pendant la synchro et à l'ouverture de la fiche. La position n'est gardée que si la rue et le numéro qui la précède sont ceux saisis, dans le même département ; sinon seulement la commune (pour les prix). Une seule recherche par DPE, refaite si l'ADEME le republie.
 - **Acquéreurs (RGPD)** : ce sont des données personnelles de clients. On ne garde que ce qui sert à la recherche, et on supprime la fiche quand la recherche est terminée.
 - **Pas de propriétaire** : les données ouvertes ne contiennent ni nom ni coordonnées.
 - **RGPD** : une adresse précise (étage, porte) permet d'identifier l'occupant. Toute prospection doit l'informer et respecter son droit d'opposition (statut « Opposition »). À valider avec votre DPO avant la mise en production.
@@ -95,6 +96,7 @@ src/
   lib/tableau-de-bord.ts indicateurs du tableau de bord (requêtes SQL)
   lib/cadastre.ts        parcelle sous un point (API Carto de l'IGN)
   lib/dvf.ts             ventes DVF : chargement par commune, repères de prix, ventes proches
+  lib/geocodage.ts       adresses non localisées par l'ADEME : recherche et vérification (Géoplateforme)
   lib/acquereurs.ts      matching acquéreurs et logements : règle, préfiltre SQL, formulaire
   lib/session.ts, dal.ts sessions et contrôle d'accès
   app/actions/*          server actions (suivi, acquéreurs, zones, synchro, équipe, connexion)

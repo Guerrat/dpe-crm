@@ -36,6 +36,7 @@ import {
   paramsRayon,
   paramsRepli,
 } from "./ademe";
+import { localiserSansPosition } from "./geocodage";
 import { getSettings, type SyncSettings } from "./settings";
 import { STATUT_LABEL } from "./labels";
 
@@ -66,6 +67,8 @@ export interface SyncResult {
   erreurs: string[];
   /** DPE déjà en base complétés avec les nouveaux champs ADEME. */
   completes: number;
+  /** Adresses que l'ADEME n'avait pas localisées, retrouvées par l'app. */
+  localises: number;
 }
 
 class BudgetEpuise extends Error {}
@@ -417,7 +420,7 @@ async function libererVerrou(db: Db) {
 
 export async function runSync(db: Db, opts: SyncOptions = {}): Promise<SyncResult> {
   const result: SyncResult = {
-    statut: "rien", nouveaux: 0, modifies: 0, jeuxTraites: [], erreurs: [], completes: 0,
+    statut: "rien", nouveaux: 0, modifies: 0, jeuxTraites: [], erreurs: [], completes: 0, localises: 0,
   };
   if (!(await prendreVerrou(db))) {
     result.statut = "verrouille";
@@ -491,6 +494,15 @@ export async function runSync(db: Db, opts: SyncOptions = {}): Promise<SyncResul
         else throw err;
       }
     }
+    // Adresses que l'ADEME n'a pas su localiser : l'app les cherche elle-même.
+    if (!partiel) {
+      try {
+        if ((await localiserSansPosition(db, opts, result)).interrompu) partiel = true;
+      } catch (err) {
+        if (err instanceof ApiError || err instanceof TransientError) result.erreurs.push(`Localisation des adresses : ${err.message}`);
+        else throw err;
+      }
+    }
     result.statut = result.erreurs.length
       ? "erreur"
       : partiel
@@ -513,6 +525,7 @@ export async function runSync(db: Db, opts: SyncOptions = {}): Promise<SyncResul
           [
             partiel ? "Budget de temps atteint : reprise au prochain passage." : "",
             result.completes ? `${result.completes} DPE déjà en base complétés (coût, chauffage, isolation).` : "",
+            result.localises ? `${result.localises} adresses non localisées par l'ADEME retrouvées.` : "",
             ...result.erreurs,
           ]
             .filter(Boolean)

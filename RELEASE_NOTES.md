@@ -5,6 +5,37 @@ Un lot est « non publié » tant qu'il n'est pas fusionné dans `main` et dépl
 
 ---
 
+## Adresses retrouvées quand l'ADEME ne les localise pas (non publié)
+
+Branche `claude/geocodage-ban`, construite sur `main`.
+
+### Nouveautés
+
+- Environ un DPE sur six arrive sans position : l'ADEME n'a pas su localiser l'adresse saisie par le diagnostiqueur, souvent à cause d'un mauvais code postal (« 40 Rue Guynemer 33000 » pour 33200). Ces logements n'avaient ni terrain, ni prix du quartier (« Commune inconnue »), ni point sur la carte.
+- L'application cherche maintenant elle-même ces adresses dans la Base adresse nationale :
+  - **adresse retrouvée** : position, code postal corrigé, terrain, prix du quartier et point sur la carte, comme pour les autres logements ;
+  - **commune seulement** : quand la rue ou le numéro ne correspondent pas, on garde la commune, ce qui donne au moins les prix de la commune.
+- La fiche l'indique : « Fiabilité adresse : retrouvée par l'application (78 %) » et une mention sous la carte « Terrain et prix du quartier ».
+- La recherche se fait chaque matin pendant la synchro (les plus récents d'abord), et à la première ouverture d'une fiche concernée.
+
+### À savoir
+
+- **Prudence** : le service d'adresses propose toujours « le plus proche », parfois une autre rue avec un bon score (« 39 Rue du Bocage » → « 39 Rue Ducau »). La position n'est donc gardée que si le nom de la rue et le numéro qui le précède sont ceux saisis, dans le même département. Sinon, seulement la commune.
+- Une seule recherche par DPE. Elle est refaite si l'ADEME republie le DPE.
+- Sur la base de test (55 DPE sans position) : 11 adresses retrouvées au numéro près, les 44 autres à la commune (dont 39 logements neufs d'une rue nouvelle, encore sans numéros), aucun sans commune.
+
+### Corrections
+
+- Carte « Terrain et prix du quartier » : « ventes d'appartements » au lieu de « ventes de appartements ».
+
+### Technique
+
+- Migration `0005_geocodage_app`, uniquement additive : colonnes `geocodage`, `geocodage_score` et `geocodage_le` sur `logements`.
+- Géocodeur de la Géoplateforme de l'IGN (`data.geopf.fr/geocodage`, sans clé), remplaçable par `GEOCODAGE_URL`. Code : `src/lib/geocodage.ts`.
+- La distance aux zones (jusque-là vide pour ces DPE, rattachés par code postal) est calculée quand la position est retrouvée.
+
+---
+
 ## Lot 6 : acquéreurs et matching (publié le 7 décembre 2026)
 
 Branche `claude/lot-6-acquereurs`, construite sur le lot 5.

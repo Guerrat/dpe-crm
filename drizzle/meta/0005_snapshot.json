@@ -1,0 +1,1292 @@
+{
+  "id": "9eba010d-66da-4c00-815c-dc09b2e8ed4b",
+  "prevId": "95957751-9bc4-4f93-b7ea-d1c907da7b41",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.acquereurs": {
+      "name": "acquereurs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "nom": {
+          "name": "nom",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "telephone": {
+          "name": "telephone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "types": {
+          "name": "types",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "surface_min": {
+          "name": "surface_min",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "surface_max": {
+          "name": "surface_max",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pieces_min": {
+          "name": "pieces_min",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "terrain_min": {
+          "name": "terrain_min",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "budget_max": {
+          "name": "budget_max",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "zone_ids": {
+          "name": "zone_ids",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "codes_postaux": {
+          "name": "codes_postaux",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "etiquettes": {
+          "name": "etiquettes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "actif": {
+          "name": "actif",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "conseiller_id": {
+          "name": "conseiller_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "idx_acquereurs_actif": {
+          "name": "idx_acquereurs_actif",
+          "columns": [
+            {
+              "expression": "actif",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "acquereurs_conseiller_id_users_id_fk": {
+          "name": "acquereurs_conseiller_id_users_id_fk",
+          "tableFrom": "acquereurs",
+          "tableTo": "users",
+          "columnsFrom": [
+            "conseiller_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.activites": {
+      "name": "activites",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "numero_dpe": {
+          "name": "numero_dpe",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contenu": {
+          "name": "contenu",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nouveau_statut": {
+          "name": "nouveau_statut",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "idx_activites_dpe": {
+          "name": "idx_activites_dpe",
+          "columns": [
+            {
+              "expression": "numero_dpe",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_activites_date": {
+          "name": "idx_activites_date",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "activites_numero_dpe_logements_numero_dpe_fk": {
+          "name": "activites_numero_dpe_logements_numero_dpe_fk",
+          "tableFrom": "activites",
+          "tableTo": "logements",
+          "columnsFrom": [
+            "numero_dpe"
+          ],
+          "columnsTo": [
+            "numero_dpe"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "activites_user_id_users_id_fk": {
+          "name": "activites_user_id_users_id_fk",
+          "tableFrom": "activites",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.dvf_communes": {
+      "name": "dvf_communes",
+      "schema": "",
+      "columns": {
+        "code_commune": {
+          "name": "code_commune",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "charge_le": {
+          "name": "charge_le",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "ventes": {
+          "name": "ventes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "derniere_vente": {
+          "name": "derniere_vente",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.dvf_ventes": {
+      "name": "dvf_ventes",
+      "schema": "",
+      "columns": {
+        "id_mutation": {
+          "name": "id_mutation",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "code_commune": {
+          "name": "code_commune",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date_mutation": {
+          "name": "date_mutation",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type_local": {
+          "name": "type_local",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "prix": {
+          "name": "prix",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "surface_bati": {
+          "name": "surface_bati",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pieces": {
+          "name": "pieces",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "surface_terrain": {
+          "name": "surface_terrain",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "id_parcelle": {
+          "name": "id_parcelle",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "adresse": {
+          "name": "adresse",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lat": {
+          "name": "lat",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lon": {
+          "name": "lon",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "idx_dvf_commune": {
+          "name": "idx_dvf_commune",
+          "columns": [
+            {
+              "expression": "code_commune",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "type_local",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_dvf_parcelle": {
+          "name": "idx_dvf_parcelle",
+          "columns": [
+            {
+              "expression": "id_parcelle",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_dvf_lat": {
+          "name": "idx_dvf_lat",
+          "columns": [
+            {
+              "expression": "lat",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.jeux_state": {
+      "name": "jeux_state",
+      "schema": "",
+      "columns": {
+        "jeu": {
+          "name": "jeu",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "data_updated_at": {
+          "name": "data_updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.logement_zones": {
+      "name": "logement_zones",
+      "schema": "",
+      "columns": {
+        "numero_dpe": {
+          "name": "numero_dpe",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "zone_id": {
+          "name": "zone_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "distance_km": {
+          "name": "distance_km",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "idx_logement_zones_zone": {
+          "name": "idx_logement_zones_zone",
+          "columns": [
+            {
+              "expression": "zone_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "logement_zones_numero_dpe_logements_numero_dpe_fk": {
+          "name": "logement_zones_numero_dpe_logements_numero_dpe_fk",
+          "tableFrom": "logement_zones",
+          "tableTo": "logements",
+          "columnsFrom": [
+            "numero_dpe"
+          ],
+          "columnsTo": [
+            "numero_dpe"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "logement_zones_zone_id_zones_id_fk": {
+          "name": "logement_zones_zone_id_zones_id_fk",
+          "tableFrom": "logement_zones",
+          "tableTo": "zones",
+          "columnsFrom": [
+            "zone_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "logement_zones_numero_dpe_zone_id_pk": {
+          "name": "logement_zones_numero_dpe_zone_id_pk",
+          "columns": [
+            "numero_dpe",
+            "zone_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.logements": {
+      "name": "logements",
+      "schema": "",
+      "columns": {
+        "numero_dpe": {
+          "name": "numero_dpe",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "jeu": {
+          "name": "jeu",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date_etablissement": {
+          "name": "date_etablissement",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "date_reception": {
+          "name": "date_reception",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "date_modification": {
+          "name": "date_modification",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "date_fin_validite": {
+          "name": "date_fin_validite",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "remplace": {
+          "name": "remplace",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "remplace_par": {
+          "name": "remplace_par",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "typologie": {
+          "name": "typologie",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "surface_m2": {
+          "name": "surface_m2",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "annee_construction": {
+          "name": "annee_construction",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "periode_construction": {
+          "name": "periode_construction",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "etiquette_dpe": {
+          "name": "etiquette_dpe",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "etiquette_ges": {
+          "name": "etiquette_ges",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "conso_kwhep_m2_an": {
+          "name": "conso_kwhep_m2_an",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ges_kgco2_m2_an": {
+          "name": "ges_kgco2_m2_an",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "adresse": {
+          "name": "adresse",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "numero_voie": {
+          "name": "numero_voie",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rue": {
+          "name": "rue",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "code_postal": {
+          "name": "code_postal",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "commune": {
+          "name": "commune",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "code_insee": {
+          "name": "code_insee",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "complement": {
+          "name": "complement",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "etage": {
+          "name": "etage",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "residence": {
+          "name": "residence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "id_ban": {
+          "name": "id_ban",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "score_ban": {
+          "name": "score_ban",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "id_rnb": {
+          "name": "id_rnb",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "immatriculation_copro": {
+          "name": "immatriculation_copro",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lat": {
+          "name": "lat",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lon": {
+          "name": "lon",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "localisation": {
+          "name": "localisation",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "methode_dpe": {
+          "name": "methode_dpe",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dpe_immeuble": {
+          "name": "dpe_immeuble",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cout_annuel_eur": {
+          "name": "cout_annuel_eur",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "energie_chauffage": {
+          "name": "energie_chauffage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "installation_chauffage": {
+          "name": "installation_chauffage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "isolation_enveloppe": {
+          "name": "isolation_enveloppe",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "isolation_murs": {
+          "name": "isolation_murs",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "isolation_menuiseries": {
+          "name": "isolation_menuiseries",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "isolation_plancher_bas": {
+          "name": "isolation_plancher_bas",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "isolation_toiture": {
+          "name": "isolation_toiture",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "champs_ademe": {
+          "name": "champs_ademe",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "parcelle": {
+          "name": "parcelle",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "surface_parcelle_m2": {
+          "name": "surface_parcelle_m2",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cadastre_lu_le": {
+          "name": "cadastre_lu_le",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "geocodage": {
+          "name": "geocodage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "geocodage_score": {
+          "name": "geocodage_score",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "geocodage_le": {
+          "name": "geocodage_le",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "first_seen_at": {
+          "name": "first_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "statut": {
+          "name": "statut",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'nouveau'"
+        },
+        "assigne_a": {
+          "name": "assigne_a",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prochaine_action": {
+          "name": "prochaine_action",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "idx_logements_reception": {
+          "name": "idx_logements_reception",
+          "columns": [
+            {
+              "expression": "date_reception",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_logements_statut": {
+          "name": "idx_logements_statut",
+          "columns": [
+            {
+              "expression": "statut",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_logements_relance": {
+          "name": "idx_logements_relance",
+          "columns": [
+            {
+              "expression": "prochaine_action",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "logements_assigne_a_users_id_fk": {
+          "name": "logements_assigne_a_users_id_fk",
+          "tableFrom": "logements",
+          "tableTo": "users",
+          "columnsFrom": [
+            "assigne_a"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.reperes": {
+      "name": "reperes",
+      "schema": "",
+      "columns": {
+        "jeu": {
+          "name": "jeu",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "zone_id": {
+          "name": "zone_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "repere": {
+          "name": "repere",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "reperes_zone_id_zones_id_fk": {
+          "name": "reperes_zone_id_zones_id_fk",
+          "tableFrom": "reperes",
+          "tableTo": "zones",
+          "columnsFrom": [
+            "zone_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "reperes_jeu_zone_id_pk": {
+          "name": "reperes_jeu_zone_id_pk",
+          "columns": [
+            "jeu",
+            "zone_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.settings": {
+      "name": "settings",
+      "schema": "",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.sync_runs": {
+      "name": "sync_runs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "origine": {
+          "name": "origine",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'manuel'"
+        },
+        "statut": {
+          "name": "statut",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'en_cours'"
+        },
+        "nouveaux": {
+          "name": "nouveaux",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "modifies": {
+          "name": "modifies",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "message": {
+          "name": "message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.users": {
+      "name": "users",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nom": {
+          "name": "nom",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'membre'"
+        },
+        "actif": {
+          "name": "actif",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "users_email_unique": {
+          "name": "users_email_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "email"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.verrous": {
+      "name": "verrous",
+      "schema": "",
+      "columns": {
+        "nom": {
+          "name": "nom",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "jusqu_a": {
+          "name": "jusqu_a",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.zones": {
+      "name": "zones",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "nom": {
+          "name": "nom",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code_insee": {
+          "name": "code_insee",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "departement": {
+          "name": "departement",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lon": {
+          "name": "lon",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lat": {
+          "name": "lat",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rayon_km": {
+          "name": "rayon_km",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "codes_postaux": {
+          "name": "codes_postaux",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "actif": {
+          "name": "actif",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

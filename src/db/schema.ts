@@ -135,6 +135,14 @@ export const logements = pgTable(
     surfaceParcelleM2: integer("surface_parcelle_m2"), // contenance cadastrale
     /** Date de la recherche de parcelle ; NULL = pas encore cherchée (une parcelle introuvable reste NULL). */
     cadastreLuLe: timestamp("cadastre_lu_le", { withTimezone: true }),
+    /**
+     * Adresse que l'ADEME n'a pas su localiser, retrouvée par l'app (Géoplateforme de l'IGN).
+     * `geocodage` : adresse (position au numéro) | commune (commune seule) | echec.
+     * `geocodage_le` NULL = pas encore cherchée. Remis à NULL quand l'ADEME republie le DPE.
+     */
+    geocodage: text("geocodage"),
+    geocodageScore: doublePrecision("geocodage_score"),
+    geocodageLe: timestamp("geocodage_le", { withTimezone: true }),
     firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     // Suivi CRM

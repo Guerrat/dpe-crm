@@ -2,6 +2,7 @@ import { getDb } from "@/db";
 import type { Logement, VenteDvf } from "@/db/schema";
 import { assurerParcelle, parcelleCourte } from "@/lib/cadastre";
 import { assurerCommune, communeDvf, horsDvf, marcheLocal, prixM2, type MarcheLocal } from "@/lib/dvf";
+import { assurerPosition } from "@/lib/geocodage";
 import { dateFr, todayIso } from "@/lib/labels";
 
 const nombre = (n: number) => Math.round(n).toLocaleString("fr-FR");
@@ -29,9 +30,11 @@ const Note = ({ children }: { children: React.ReactNode }) => (
 );
 
 /** Parcelle (cadastre) et ventes DVF autour du logement. Chargé à part : la fiche s'affiche sans attendre. */
-export async function MarcheLocalCarte({ l }: { l: Logement }) {
+export async function MarcheLocalCarte({ l: lu }: { l: Logement }) {
   const db = await getDb();
   const aujourdHui = todayIso();
+  // Adresse que l'ADEME n'a pas su localiser : l'app la cherche elle-même (une fois).
+  const l = await assurerPosition(db, lu);
   const cadastre = await assurerParcelle(db, l);
   const commune = communeDvf(l.codeInsee, l.codePostal);
 
@@ -50,6 +53,7 @@ export async function MarcheLocalCarte({ l }: { l: Logement }) {
 
   const maison = l.type === "maison";
   const typeLabel = marche?.typeLocal === "maison" ? "maisons" : "appartements";
+  const deType = typeLabel === "maisons" ? "de maisons" : "d’appartements";
 
   return (
     <Carte>
@@ -66,7 +70,13 @@ export async function MarcheLocalCarte({ l }: { l: Logement }) {
               </>
             ) : (
               <span className="text-slate-400">
-                {cadastre.indisponible ? "Cadastre indisponible" : l.lat === null ? "Adresse non géolocalisée" : "Parcelle non trouvée"}
+                {cadastre.indisponible
+                  ? "Cadastre indisponible"
+                  : l.lat !== null
+                    ? "Parcelle non trouvée"
+                    : l.geocodage === "commune"
+                      ? "Adresse retrouvée à la commune seulement"
+                      : "Adresse introuvable"}
               </span>
             )}
           </dd>
@@ -96,14 +106,14 @@ export async function MarcheLocalCarte({ l }: { l: Logement }) {
 
       {marche?.repere && (
         <p className="mt-2 text-xs text-slate-500">
-          {marche.repere.ventes} ventes de {typeLabel}{" "}
+          {marche.repere.ventes} ventes {deType}{" "}
           {marche.repere.rayonM ? `à moins de ${nombre(marche.repere.rayonM)} m` : "dans la commune"}, depuis le{" "}
           {dateFr(marche.repere.depuis)}. La moitié des ventes se situe dans l’écart indiqué.
         </p>
       )}
       {probleme && <p className="mt-3 rounded-[18px] bg-slate-50 px-4 py-2.5 text-sm text-slate-600">{probleme}</p>}
       {marche && !marche.repere && marche.typeLocal && (
-        <p className="mt-3 text-sm text-slate-500">Trop peu de ventes de {typeLabel} autour pour donner un repère de prix.</p>
+        <p className="mt-3 text-sm text-slate-500">Trop peu de ventes {deType} autour pour donner un repère de prix.</p>
       )}
 
       {marche && marche.memeParcelle.length > 0 && (
@@ -118,7 +128,7 @@ export async function MarcheLocalCarte({ l }: { l: Logement }) {
       {marche && marche.comparables.length > 0 && (
         <>
           <h3 className="mt-5 mb-2 text-xs text-slate-500">
-            Ventes de {typeLabel} les plus proches
+            Ventes {deType} les plus proches
             {marche.comparablesSurfaceProche && ` de ${nombre(l.surfaceM2!)} m² environ (± 30 %)`}
           </h3>
           <TableVentes ventes={marche.comparables} maison={maison} />
@@ -129,6 +139,10 @@ export async function MarcheLocalCarte({ l }: { l: Logement }) {
         Source : DVF (DGFiP), ventes publiées par Etalab
         {marche?.derniereVente ? ` jusqu’au ${dateFr(marche.derniereVente)}` : ""}. Ventes d’un seul logement, sans les ventes
         groupées. Ce sont des repères, pas une estimation : l’état, l’étage et les travaux font varier le prix. Cadastre : IGN.
+        {l.geocodage === "adresse" &&
+          " Adresse retrouvée par l’application : l’ADEME n’avait pas su localiser l’adresse saisie par le diagnostiqueur."}
+        {l.geocodage === "commune" &&
+          " Commune retrouvée par l’application : l’ADEME n’avait pas su localiser l’adresse saisie par le diagnostiqueur."}
       </Note>
     </Carte>
   );

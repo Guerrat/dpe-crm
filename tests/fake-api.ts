@@ -12,6 +12,10 @@ export interface FakeState {
   pageSize: number;
   calls: string[];
   failWith?: number;
+  /** Géocodeur (Géoplateforme) : réponses par texte recherché ; aucune réponse par défaut. */
+  geocodage: Record<string, unknown>;
+  /** Code HTTP renvoyé par le géocodeur seulement. */
+  geocodageEchoue?: number;
 }
 
 export function fakeState(partial: Partial<FakeState> = {}): FakeState {
@@ -20,6 +24,7 @@ export function fakeState(partial: Partial<FakeState> = {}): FakeState {
     rayon: { dpe03existant: [], dpe02neuf: [] },
     repli: { dpe03existant: [], dpe02neuf: [] },
     catalogue: { dpe03existant: [], dpe02neuf: [] },
+    geocodage: {},
     pageSize: 1000,
     calls: [],
     ...partial,
@@ -56,6 +61,11 @@ export function fakeFetch(state: FakeState): Fetcher {
       next?.searchParams.set("after", String(offset + state.pageSize));
       return json({ total: rows.length, results: page, ...(next ? { next: next.toString() } : {}) });
     }
+    if (url.pathname === "/geocodage/search") {
+      if (state.geocodageEchoue) return json({ error: "indisponible" }, state.geocodageEchoue);
+      const f = state.geocodage[url.searchParams.get("q") ?? ""];
+      return json({ type: "FeatureCollection", features: f ? [f] : [] });
+    }
     if (url.pathname.startsWith("/communes")) return json([]);
     return json({ error: "not found" }, 404);
   }) as Fetcher;
@@ -78,4 +88,21 @@ export function dpe(overrides: Partial<AdemeRow> = {}): AdemeRow {
     _geo_distance: 397.04,
     ...overrides,
   } as AdemeRow;
+}
+
+/** Réponse du géocodeur de la Géoplateforme. */
+export function adresseTrouvee(p: {
+  label: string; score: number; type?: string; postcode: string; citycode: string; city: string; lon: number; lat: number;
+}) {
+  // « 40 Rue Guynemer 33200 Bordeaux » → numéro « 40 », voie « Rue Guynemer ».
+  const m = p.label.match(/^(\d+\S*)\s+(.*?)\s+\d{5}\s/);
+  return {
+    type: "Feature",
+    geometry: { type: "Point", coordinates: [p.lon, p.lat] },
+    properties: {
+      label: p.label, score: p.score, type: p.type ?? "housenumber", housenumber: m?.[1], street: m?.[2],
+      postcode: p.postcode, citycode: p.citycode,
+      city: p.city, depcode: p.citycode.slice(0, 2), _type: "address",
+    },
+  };
 }

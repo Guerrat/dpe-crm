@@ -361,7 +361,13 @@ export default async function LogementPage({ params }: PageProps<"/logements/[nu
                   : null}
               </Info>
               <Info label="Fiabilité adresse">
-                {l.scoreBan !== null ? `${Math.round(l.scoreBan * 100)} %` : l.localisation === "code_postal" ? "Non géocodée" : null}
+                {l.scoreBan !== null
+                  ? `${Math.round(l.scoreBan * 100)} %`
+                  : l.geocodage === "adresse" || l.geocodage === "commune"
+                    ? `Retrouvée par l’application${l.geocodageScore !== null ? ` (${Math.round(l.geocodageScore * 100)} %)` : ""}${l.geocodage === "commune" ? ", commune seulement" : ""}`
+                    : l.localisation === "code_postal"
+                      ? "Non géocodée"
+                      : null}
               </Info>
               {l.remplace && (
                 <Info label="Remplace le DPE">
